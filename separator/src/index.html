@@ -1,0 +1,19 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><title>Three-phase separator</title>
+<style>
+@font-face{font-family:"Golos Text";font-weight:500;src:url(fonts/golos-text-latin-500-normal.woff2)}
+@font-face{font-family:"Golos Text";font-weight:600;src:url(fonts/golos-text-latin-600-normal.woff2)}
+@font-face{font-family:"Golos Text";font-weight:700;src:url(fonts/golos-text-latin-700-normal.woff2)}
+html,body{margin:0;background:#000;overflow:hidden}
+canvas{display:block;width:100vw;height:100vh;object-fit:contain}
+</style></head><body>
+<canvas id="cv" width="1920" height="1080"></canvas>
+<script src="main.js"></script>
+<script>
+init().then(m => { window.META = m;
+  if (navigator.webdriver) return;
+  let T = +(new URLSearchParams(location.search).get('t') || 0), last = performance.now();
+  (function loop(now) { T += (now - last) / 1000; last = now; if (T >= TOTAL) T = 0; renderFrame(T); requestAnimationFrame(loop); })(last);
+});
+</script>
+</body></html>
