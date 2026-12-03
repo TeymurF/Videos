@@ -1,5 +1,5 @@
 out/*
 !out/mud-circulation.mp4
-src/assets/*2x.png
-src/assets/rot_*.png
+src/assets/*.png
 src/assets/rot.json
+__pycache__/

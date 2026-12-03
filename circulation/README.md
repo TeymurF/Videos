@@ -15,6 +15,18 @@ into a 36-frame sprite), the bull gear and crank turn, the shaker basket vibrate
 | 6 | Solids control & tanks | solids | flow between stages, cone underflow, centrifuge bowl spinning, agitators stirring, cuttings to disposal |
 | 7 | The whole loop | overview | a glowing pulse travels pump → standpipe → string → bit → annulus → flowline → shaker → desander → desilter → centrifuge → tanks → pump |
 
+How things move (checked against equipment references):
+- **Mud pump:** a slider-crank on one shaft. The bull gear sits on the crankshaft and turns with it (motion-blurred,
+  with its lightening windows and teeth); the rod's big end orbits the shaft, the small end rides the crosshead pin,
+  and the crosshead, pony rod and piston slide in a straight line (`tools/prep_pump.py` cuts these parts out and
+  paints the background behind them). The second visible rod belongs to another throw, 120° out of phase.
+- **Shale shaker:** two counter-rotating vibrators give a straight-line throw at about 45° to the screen; the pool at
+  the feed end drains through the screen, the cuttings walk off the end as a bed. All painted mud is removed
+  (`tools/prep_shaker.py`) and replaced by moving layers: inlet pour, feed-box overflow, pool, cuttings bed (from the
+  image's own cuttings photo), liquid raining into the pan, the pan running to the outlet, cuttings falling into the bin.
+- **Standpipe, drill string, bit:** painted flows and arrows inside the pipes and the annulus are replaced by moving
+  fluid and travelling arrows; the bottom-hole assembly and the callouts are kept on top (`tools/prep_misc.py`).
+
 Sound is synthesized (`audio.py`): pump knocks in time with the strokes, standpipe hiss, top drive whine, grinding bit,
 shaker buzz with rattling cuttings, centrifuge whine, whooshes on the cuts. No narration.
 
