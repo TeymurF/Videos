@@ -1,6 +1,8 @@
 # Drilling mud circulation: the full loop
 
-An 83-second clip built from seven still images that come alive. Result: [`out/mud-circulation.mp4`](out/mud-circulation.mp4).
+An 83-second clip built from seven still images that come alive. Flows are textured streams moving along each
+pipe and channel; the bit, stabilizers and motor turn for real (`tools/prep_rot.py` re-maps each part around its axis
+into a 36-frame sprite), the bull gear and crank turn, the shaker basket vibrates. Result: [`out/mud-circulation.mp4`](out/mud-circulation.mp4).
 
 | # | Scene | Image | What moves |
 |---|---|---|---|
