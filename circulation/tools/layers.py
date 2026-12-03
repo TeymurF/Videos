@@ -68,3 +68,25 @@ def save_rgba(path, rgb, alpha, box=None):
         x0 = y0 = 0
     Image.fromarray(rgba, 'RGBA').save(path)
     return {'x': x0 / K, 'y': y0 / K, 'w': rgba.shape[1] / K, 'h': rgba.shape[0] / K}
+
+
+def synth_texture(src, size, n, rad, seed=1, reject=None):
+    """non-repeating tileable texture: random soft round patches of `src` scattered with wrap-around
+    (src at 2x, float HxWx3; size=(h, w) of the output; rad=(min, max) patch radius in px)"""
+    rs = np.random.RandomState(seed)
+    h, w = size
+    out = np.ones((h, w, 3), np.float32) * src.reshape(-1, 3).mean(axis=0)
+    sh, sw = src.shape[:2]
+    for _ in range(n):
+        r = int(rs.uniform(*rad)); d = 2 * r
+        sy, sx = rs.randint(0, sh - d), rs.randint(0, sw - d)
+        patch = src[sy:sy + d, sx:sx + d]
+        if reject is not None and reject(patch):
+            continue
+        yy, xx = np.mgrid[0:d, 0:d] - r + .5
+        a = np.clip((r - np.hypot(xx, yy)) / (r * .45), 0, 1)[..., None]
+        ty, tx = rs.randint(0, h), rs.randint(0, w)
+        iy = (np.arange(d) + ty) % h; ix = (np.arange(d) + tx) % w
+        reg = out[np.ix_(iy, ix)]
+        out[np.ix_(iy, ix)] = reg * (1 - a) + patch * a
+    return out

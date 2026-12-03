@@ -9,6 +9,8 @@ python3 tools/prep_rot.py
 python3 tools/prep_pump.py
 python3 tools/prep_shaker.py
 python3 tools/prep_misc.py
+python3 tools/prep_tex.py
+python3 tools/prep_solids.py
 node render.mjs --meta
 python3 audio.py
 node render.mjs --workers "${WORKERS:-4}" --name master.mp4

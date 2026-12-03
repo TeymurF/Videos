@@ -56,18 +56,25 @@ base = img.copy()
 yy, xx = np.mgrid[0:H, 0:W] / K
 dark = np.stack([22 + 10 * (1 - (yy - C[1] + RY) / (2 * RY)), 14 + 6 * (1 - (yy - C[1] + RY) / (2 * RY)), 12 + 4 * np.ones_like(yy)], -1)
 base[gearE] = dark[gearE]
-known = ~((rodU | rodL | xh) & ~gearE)
+VALVES = {'vd': (1226, 297, 1304, 379), 'vds': (1246, 262, 1292, 299), 'vs': (1216, 527, 1307, 558), 'vss': (1243, 557, 1289, 583)}
+valv = poly_mask(img.shape, rects=list(VALVES.values())) > .5
+known = ~(((rodU | rodL | xh) & ~gearE) | valv)
 base = pushpull(base, known)
 noise = np.random.RandomState(2).standard_normal(base.shape[:2])[..., None] * 3
 base[~known] += noise[~known]
 Image.fromarray(np.clip(base, 0, 255).astype(np.uint8)).save('src/assets/pump_base2x.png')
 
+# valve pockets behind the discs: dark, as the inside of the fluid end
+base[valv] = base[valv] * .45
+Image.fromarray(np.clip(base, 0, 255).astype(np.uint8)).save('src/assets/pump_base2x.png')
 # --- sprites
 f = lambda m: np.asarray(Image.fromarray((m * 255).astype(np.uint8)).filter(ImageFilter.GaussianBlur(1)), dtype=np.float32) / 255
 geo['rod_u'] = save_rgba('src/assets/rod_u.png', img, f(rodU), (300, 366, 616, 490))
 geo['rod_l'] = save_rgba('src/assets/rod_l.png', img, f(rodL), (382, 450, 558, 592))
 xa = poly_mask(img.shape, **XH, feather=1.5)
 geo['xhead'] = save_rgba('src/assets/xhead.png', img, xa, (570, 396, 1172, 532))
+for k, r in VALVES.items():
+    geo[k] = save_rgba(f'src/assets/{k}.png', img, poly_mask(img.shape, rects=[r], feather=.8), r)
 geo['plate'] = save_rgba('src/assets/plate.png', img, poly_mask(img.shape, rects=[PLATE], feather=1), (PLATE[0] - 2, PLATE[1] - 2, PLATE[2] + 2, PLATE[3] + 2))
 geo['labels'] = save_rgba('src/assets/pump_labels.png', img, label_mask(img, LABELS))
 

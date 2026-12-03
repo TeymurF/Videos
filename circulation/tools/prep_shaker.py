@@ -15,7 +15,8 @@ REG = {
     'deck': [(466, 400), (690, 410), (800, 420), (1100, 474), (1356, 534), (1352, 556), (1150, 632), (1000, 598), (465, 482)],
     'drips': [(462, 488), (1004, 604), (1010, 690), (402, 590)],
     'pan': [(400, 578), (470, 568), (1012, 652), (1014, 716), (996, 726), (398, 618)],
-    'fall': [(1140, 604), (1150, 572), (1300, 526), (1358, 546), (1372, 620), (1396, 706), (1306, 738), (1236, 700), (1196, 642)],
+    'fall': [(1146, 634), (1352, 554), (1380, 590), (1418, 680), (1400, 704), (1300, 703), (1222, 706), (1186, 696), (1156, 662)],
+    'pile': [(1206, 706), (1300, 700), (1404, 690), (1470, 712), (1560, 748), (1590, 768), (1250, 772), (1196, 720)],
 }
 LABELS = [(186, 120, 392, 205), (276, 196, 310, 240),            # inlet
           (158, 258, 412, 378), (400, 318, 488, 352),            # feed box
@@ -41,6 +42,8 @@ known = ~hole & ~(yellow & (poly_mask(img.shape, rects=[(400, 240, 1420, 760)]) 
 known |= dk
 base = pushpull(base, known)
 base[~known] += np.random.RandomState(3).standard_normal((H, W))[..., None][~known] * 3
+fl = m('fall')
+base[fl] = base[fl] * .55
 dr = m('drips') & ~dk
 t_ = np.clip((yy - 490 * K) / (220 * K), 0, 1)[..., None]
 base[dr] = (np.array([46, 42, 38]) * (1 - t_) + np.array([70, 62, 50]) * t_)[dr] + np.random.RandomState(4).standard_normal((H, W, 1))[dr] * 4
@@ -55,9 +58,11 @@ def tileable(a, axis=1):
     return a2 * (1 - w) + a1 * w
 
 
-cut = img[222 * K:414 * K, 1362 * K:1644 * K]
-cut = tileable(tileable(cut, 1), 0)
+from layers import synth_texture
+cut = synth_texture(img[226 * K:410 * K, 1366 * K:1640 * K], (512, 768), 3000, (12, 26), seed=3)
 Image.fromarray(np.clip(cut, 0, 255).astype(np.uint8)).save('src/assets/cut_tex.png')
+pile = synth_texture(img[706 * K:760 * K, 1330 * K:1540 * K], (256, 512), 1400, (8, 18), seed=4)
+Image.fromarray(np.clip(pile, 0, 255).astype(np.uint8)).save('src/assets/pile_tex.png')
 mud = img[438 * K:498 * K, 520 * K:780 * K]
 mud = tileable(mud, 1)
 Image.fromarray(np.clip(mud, 0, 255).astype(np.uint8)).save('src/assets/mud_tex.png')
