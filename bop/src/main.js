@@ -13,7 +13,7 @@ const A = {}, PAT = {};
 let ctx, lay, layx, grain = [], CAM = { cx: 512, cy: 768, s: 1 };
 
 // ---------- timeline (s) ----------
-const TOTAL = 60;
+const TOTAL = 60;   // length of the main part in its own (old) time; the full film adds the ship pre-roll
 const T_REV = 3.8, T_KICK = 19.0, T_PUMPS_OFF = 25.0, T_CMD = 31.8, T_ANN = 35.0, T_RAM = 38.2, T_CHOKE = 41.6, T_KILL = 42.4, T_SHEAR = 48.6;
 const CAMK = [
   [0, 512, 768, .70], [3.8, 512, 740, .76], [6.0, 512, 430, 1.45], [8.6, 512, 440, 1.45], [9.8, 512, 930, 1.45], [12.4, 512, 940, 1.45], [15.6, 512, 2050, 1.9], [19.0, 512, 2390, 2.0],
@@ -21,7 +21,7 @@ const CAMK = [
   [35.0, 514, 395, 2.4], [37.3, 514, 395, 2.4], [38.0, 514, 905, 2.3], [41.0, 514, 905, 2.3], [41.8, 420, 820, 1.35], [47.0, 420, 820, 1.35],
   [47.8, 514, 700, 2.5], [52.4, 514, 700, 2.5], [53.8, 512, 768, .72], [TOTAL, 512, 768, .75],
 ];
-const CAPS = [
+let CAPS = [
   [6.2, 12.6, '', 'Normal drilling: every preventer is open, mud returns up the annulus'],
   [13.2, 18.8, '', 'The bit drills into a gas-bearing sandstone'],
   [19.2, 23.8, '!', 'Kick: gas pressure beats the mud weight, gas flows into the well'],
@@ -37,8 +37,8 @@ const LABELS = [ // [t0, t1, wx, wy, dx, dy, text]  (dx, dy: label offset on scr
   [6.3, 8.7, 512, 205, 280, -30, 'Riser flex joint'], [6.7, 8.7, 590, 340, 300, -20, 'Upper annular preventer'], [7.1, 8.7, 590, 475, 300, 10, 'Lower annular preventer'],
   [7.5, 8.7, 312, 400, -200, -150, 'Control pod (blue)'], [7.8, 8.7, 706, 416, 250, 230, 'Control pod (yellow)'],
   [9.9, 13.0, 430, 697, -330, 0, 'Blind shear rams'], [10.2, 13.0, 600, 790, 330, 0, 'Casing shear rams'], [10.5, 13.0, 430, 880, -330, 0, 'Pipe rams'],
-  [10.8, 13.0, 600, 960, 330, 0, 'Variable-bore rams'], [11.1, 13.0, 430, 1050, -330, 0, 'Lower pipe rams'], [11.4, 13.0, 248, 900, -300, 120, 'Choke & kill valves'],
-  [11.7, 13.0, 145, 1000, -150, 150, 'Accumulators (N\u2082 + fluid)'], [12.0, 13.0, 512, 1215, 330, -60, 'Wellhead connector'],
+  [10.8, 13.0, 600, 960, 330, 0, 'Variable-bore rams'], [11.1, 13.0, 430, 1050, -330, 0, 'Lower pipe rams'], [11.4, 13.0, 248, 900, -200, 110, 'Choke & kill valves'],
+  [11.7, 13.0, 145, 1000, -40, 170, 'Accumulators (N\u2082 + fluid)'], [12.0, 13.0, 512, 1215, 330, -60, 'Wellhead connector'],
 ];
 
 // ---------- helpers ----------
@@ -349,37 +349,147 @@ function postFX(c, T) {
   const v = c.createRadialGradient(W / 2, H / 2, H * .45, W / 2, H / 2, H * 1.05); v.addColorStop(0, 'rgba(0,0,0,0)'); v.addColorStop(1, 'rgba(0,0,0,.36)');
   c.fillStyle = v; c.fillRect(0, 0, W, H);
   c.globalAlpha = .04; c.globalCompositeOperation = 'overlay'; c.drawImage(grain[Math.floor(T * 24) % grain.length], 0, 0, W, H); c.globalCompositeOperation = 'source-over'; c.globalAlpha = 1;
-  const f = Math.max(1 - lin(T, 0, .6), lin(T, TOTAL - .9, .9)); if (f > 0) { c.fillStyle = `rgba(0,0,0,${f})`; c.fillRect(0, 0, W, H); }
+  const f = Math.max(1 - lin(T, 0, .6), lin(T, FILM - .9, .9)); if (f > 0) { c.fillStyle = `rgba(0,0,0,${f})`; c.fillRect(0, 0, W, H); }
 }
 
-function renderFrame(T) {
-  T = clamp(T, 0, TOTAL - 1e-3); CAM = camAt(T);
-  const c = ctx; c.setTransform(1, 0, 0, 1, 0, 0); c.globalAlpha = 1; c.fillStyle = '#020610'; c.fillRect(0, 0, W, H);
+// ---------- valves and ROV ----------
+function valves(c, T) {   // fail-safe gate valves: hydraulic pressure lifts the stem and gate against the spring
+  for (const [cx, t0] of [[250, T_CHOKE], [826, T_KILL]]) {
+    const d = 7 * ease((T - t0 + .3) / .7); if (d <= .05) continue;
+    c.drawImage(A.cut, (cx - 16) * 2, 742 * 2, 32 * 2, 58 * 2, cx - 16, 742, 32, 58 - d);          // spring compresses
+    c.drawImage(A.cut, (cx - 13) * 2, (800 + d) * 2, 26 * 2, 132 * 2, cx - 13, 800, 26, 132);       // stem, disc and gate rise
+  }
+}
+function rov(c, key, T) {
+  const g = G.rov[key], b = Math.sin(T * 1.3) * 1.6, bx = Math.sin(T * .7 + 1) * 1.0;
+  c.drawImage(A['rov_' + key], g.x + bx, g.y + b, g.w, g.h);
+  const L = { ext: [[892, 658], [941, 652], [906, 688]], cut: [[873, 442], [938, 432], [900, 488]], ship: [[672, 1200], [712, 1197], [690, 1222]] }[key];
+  for (const [x, y] of L) glow(c, x + bx, y + b, key === 'ship' ? 9 : 22, 'rgba(220,240,255,1)', .45 + .15 * Math.sin(T * 9 + x));
+}
+
+function renderMain(c, T, film) {
+  CAM = camAt(T);
+  c.setTransform(1, 0, 0, 1, 0, 0); c.globalAlpha = 1; c.fillStyle = '#020610'; c.fillRect(0, 0, W, H);
   const sh = (T > T_SHEAR + .4 && T < T_SHEAR + 1.2 ? 3 : 0) + (T > T_RAM + .8 && T < T_RAM + 1.2 ? 2 : 0);
   c.setTransform(CAM.s, 0, 0, CAM.s, W / 2 - CAM.cx * CAM.s + sh * Math.sin(T * 90), H / 2 - CAM.cy * CAM.s + sh * Math.cos(T * 77));
   world(c, T);
+  rov(c, T < T_REV + 1.1 ? 'ext' : 'cut', film);
   if (T > T_REV + .6) {
     drilling(c, T);
     annular(c, T);
     gas(c, T);
     rams(c, T);
-    accumulator(c, T); pods(c, T); chokeKill(c, T); toolJoint(c, T);
+    valves(c, T); accumulator(c, T); pods(c, T); chokeKill(c, T); toolJoint(c, T);
   }
   c.setTransform(1, 0, 0, 1, 0, 0);
-  snow(c, T); labels(c, T); insets(c, T); caption(c, T); title(c, T); finale(c, T);
+  snow(c, film); labels(c, T); insets(c, T); caption(c, T); finale(c, T);
+}
+
+// ---------- pre-roll: the drillship, then down the riser to the BOP ----------
+const PRE = 9.0, XF0 = PRE - .55, XF1 = PRE + .3;
+const BREAKS = [[0, 3.0], [6.6, 13.0], [11.0, 19.0], [51.0, 60.0]];   // [film time after PRE, main time]
+function mainTime(u) { for (let i = 1; i < BREAKS.length; i++) if (u <= BREAKS[i][0]) { const a = BREAKS[i - 1], b = BREAKS[i]; return lerp(a[1], b[1], (u - a[0]) / (b[0] - a[0])); } return TOTAL; }
+function filmTime(m) { for (let i = 1; i < BREAKS.length; i++) if (m <= BREAKS[i][1]) { const a = BREAKS[i - 1], b = BREAKS[i]; return PRE + lerp(a[0], b[0], (m - a[1]) / (b[1] - a[1])); } return FILM; }
+const FILM = PRE + BREAKS[BREAKS.length - 1][0];
+const SK = 4.04, SBX = 515, SBY = 1450, EBX = 501, EBY = 1395;   // ship-image BOP <-> exterior image
+const shipCamOf = cm => ({ cx: (cm.cx - EBX) / SK + SBX, cy: (cm.cy - EBY) / SK + SBY, s: cm.s * SK });
+function shipCam(T) {
+  const end = shipCamOf(camAt(3.0));
+  const K = [[0, 512, 290, 1.95], [2.8, 512, 300, 1.98], [6.4, 512, 860, 1.95], [7.6, 514, 1210, 2.4], [XF0, end.cx, end.cy, end.s]];
+  if (T >= XF0) return end;
+  for (let i = 1; i < K.length; i++) if (T <= K[i][0]) { const a = K[i - 1], b = K[i], e = ease((T - a[0]) / (b[0] - a[0])); return { cx: lerp(a[1], b[1], e), cy: lerp(a[2], b[2], e), s: Math.exp(lerp(Math.log(a[3]), Math.log(b[3]), e)) }; }
+  return end;
+}
+const FISH = (() => { const R = rng(31), a = []; for (let i = 0; i < 34; i++) a.push([R() * 150, R() * 70 - 35, .7 + .5 * R(), R() * TAU]); return a; })();
+function shipScene(c, T) {
+  const cm = shipCam(T), sc = cm.s;
+  const cy = clamp(cm.cy, H / 2 / sc, IH - H / 2 / sc);
+  c.setTransform(1, 0, 0, 1, 0, 0); c.fillStyle = '#020610'; c.fillRect(0, 0, W, H);
+  c.setTransform(sc, 0, 0, sc, W / 2 - cm.cx * sc, H / 2 - cy * sc);
+  c.drawImage(A.ship, 0, 0, IW, IH);
+  // swell on the open sea either side of the hull
+  for (const [x0, x1] of [[0, 178], [902, 1024]]) for (let x = x0; x < x1; x += 3) {
+    const dy = 1.3 * Math.sin(x * .055 - T * 2.1) + .6 * Math.sin(x * .13 + T * 3.3);
+    c.drawImage(A.ship, x * 2, 236 * 2, 6, 44 * 2, x, 236 + dy, 3.2, 44);
+  }
+  // sun glitter
+  for (let i = 0; i < 40; i++) { const R = rng(i + 70), x = 15 + 175 * R(), y = 258 + 12 * R(), f = Math.max(0, Math.sin(T * (3 + 4 * R()) + i)); glow(c, x, y, 2.2, 'rgba(255,230,180,1)', f * f * .9); }
+  // light under the surface: moving caustics and slowly breathing sun rays
+  let l = layerBegin(c);
+  PAT.caustic.setTransform(new DOMMatrix([.22, 0, 0, .1, -T * 9, 262 + T * 3])); l.fillStyle = PAT.caustic; l.fillRect(0, 266, IW, 200);
+  PAT.caustic.setTransform(new DOMMatrix([.16, 0, 0, .08, T * 7 + 90, 262 - T * 2])); l.fillRect(0, 266, IW, 200);
+  l.globalCompositeOperation = 'destination-in'; const gd = l.createLinearGradient(0, 266, 0, 520); gd.addColorStop(0, 'rgba(0,0,0,.5)'); gd.addColorStop(1, 'rgba(0,0,0,0)'); l.fillStyle = gd; l.fillRect(0, 266, IW, 200);
+  layerEnd(c, .28, 'screen');
+  l = layerBegin(c);
+  for (let i = 0; i < 7; i++) { const R = rng(i + 400), x = 20 + 470 * R(), w = 14 + 30 * R(), a = .05 + .06 * Math.sin(T * (.6 + .5 * R()) + i * 2);
+    const g = l.createLinearGradient(0, 268, 0, 900); g.addColorStop(0, `rgba(190,255,245,${a})`); g.addColorStop(1, 'rgba(190,255,245,0)'); l.fillStyle = g;
+    l.beginPath(); l.moveTo(x, 268); l.lineTo(x + w, 268); l.lineTo(x + w + 260, 900); l.lineTo(x + 230, 900); l.closePath(); l.fill(); }
+  layerEnd(c, 1, 'screen');
+  // thruster wash: holding the ship on station
+  for (const tx of [285, 385, 650, 748]) for (let i = 0; i < 26; i++) {
+    const R = rng(tx * 7 + i), q = ((T * (1.1 + .6 * R()) + R()) % 1), x = tx + (R() - .5) * 8 + (R() - .5) * 26 * q, y = 280 + 46 * q;
+    c.globalAlpha = (1 - q) * .8; c.strokeStyle = '#eafcff'; c.lineWidth = .5; c.beginPath(); c.arc(x, y, .6 + 1.6 * R() * (1 - q * .4), 0, TAU); c.stroke();
+  }
+  c.globalAlpha = 1;
+  for (const tx of [285, 385, 650, 748]) glow(c, tx, 288, 14, 'rgba(200,250,255,1)', .35 + .1 * Math.sin(T * 7 + tx));
+  // a school of fish
+  const sx = 40 + T * 9;
+  for (const [ox, oy, k, ph] of FISH) {
+    const x = sx + ox + 4 * Math.sin(T * .8 + ph), y = 385 + oy + 3 * Math.sin(T * 1.1 + ph * 2), wag = Math.sin(T * 9 + ph) * .35;
+    c.save(); c.translate(x, y); c.scale(k, k); c.fillStyle = 'rgba(30,55,60,.75)';
+    c.beginPath(); c.ellipse(0, 0, 5, 1.6, 0, 0, TAU); c.fill(); c.beginPath(); c.moveTo(-4.5, 0); c.lineTo(-8, -2 + wag * 2); c.lineTo(-8, 2 + wag * 2); c.closePath(); c.fill();
+    c.fillStyle = 'rgba(200,240,240,.35)'; c.fillRect(-2, -1.3, 5, .6); c.restore();
+  }
+  // aviation lights
+  glow(c, 509, 4, 6, 'rgba(255,40,30,1)', Math.sin(T * 4) > 0 ? .95 : .15); glow(c, 955, 108, 5, 'rgba(255,40,30,1)', Math.sin(T * 4 + 1.5) > 0 ? .9 : .15);
+  // marine snow, thicker in the deep
+  for (let i = 0; i < 380; i++) { const R = rng(i + 7000), x = R() * IW, y0 = 330 + R() * 1180, y = y0 + ((T * (3 + 4 * R())) % 40), a = clamp((y - 360) / 400) * (.25 + .45 * R()); if (a <= .02) continue; c.globalAlpha = a; c.fillStyle = '#cfe6ff'; c.beginPath(); c.arc(x + Math.sin(T * .5 + i) * 2, y, .5 + .8 * R(), 0, TAU); c.fill(); }
+  c.globalAlpha = 1;
+  rov(c, 'ship', T);
+  c.setTransform(1, 0, 0, 1, 0, 0);
+  // depth readout while descending
+  const a = win(T, 2.9, XF0 - .1, .4);
+  if (a > 0) { const d = 1500 * clamp((cy - 300) / (1290 - 300)); c.save(); c.globalAlpha = a; panel(c, 1560, 110, 300, 130, 1); c.fillStyle = '#cfd8e6'; c.font = font(22, 700); c.fillText('WATER DEPTH', 1584, 150); c.fillStyle = '#fff'; c.font = font(50, 700); c.fillText(`${Math.round(d / 10) * 10} m`, 1584, 212); c.restore(); }
+}
+const PRE_CAPS = [[3.3, 8.0, '', 'A drillship holds station with thrusters; the riser runs down to the BOP']];
+function preTitle(c, T) {
+  const a = win(T, .4, 3.0, .5); if (a <= 0) return;
+  c.save(); c.globalAlpha = a; c.textAlign = 'center';
+  const g = c.createLinearGradient(0, 560, 0, 960); g.addColorStop(0, 'rgba(4,10,20,0)'); g.addColorStop(.5, 'rgba(4,10,20,.6)'); g.addColorStop(1, 'rgba(4,10,20,0)'); c.fillStyle = g; c.fillRect(0, 560, W, 400);
+  c.fillStyle = '#ffb703'; c.font = font(30, 700); c.fillText('WELL CONTROL', W / 2, 690);
+  c.fillStyle = '#fff'; c.font = font(88, 700); c.fillText('Blowout Preventer', W / 2, 790);
+  c.fillStyle = '#d8e2f0'; c.font = font(34, 500); c.fillText('How a subsea BOP shuts in a gas kick', W / 2, 850);
+  c.restore();
+}
+
+let scr, scrx;
+function renderFrame(T) {
+  T = clamp(T, 0, FILM - 1e-3);
+  const c = ctx;
+  if (T < XF0) { shipScene(c, T); }
+  else {
+    renderMain(c, T < PRE ? 3.0 : mainTime(T - PRE), T);
+    if (T < XF1) { shipScene(scrx, T); c.setTransform(1, 0, 0, 1, 0, 0); c.globalAlpha = 1 - smooth((T - XF0) / (XF1 - XF0)); c.drawImage(scr, 0, 0); c.globalAlpha = 1; }
+  }
+  c.setTransform(1, 0, 0, 1, 0, 0);
+  if (T < XF1) { const sv = CAPS; CAPS_ACTIVE(c, T); preTitle(c, T); }
   postFX(c, T);
 }
+function CAPS_ACTIVE(c, T) { const saved = CAPS.splice(0, CAPS.length, ...PRE_CAPS); caption(c, T); CAPS.splice(0, CAPS.length, ...saved); }
 
 const load = (k, src) => new Promise(r => { const i = new Image(); i.onload = () => { A[k] = i; r(); }; i.src = src; });
 async function init() {
   const cv = document.getElementById('cv'); ctx = cv.getContext('2d'); ctx.imageSmoothingQuality = 'high';
-  const keys = [['ext', 'ext2x.png'], ['cut', 'cut2x.png'], ['geo', 'geo2x.png'], ['bit_rot', 'bit_rot.png']];
+  const keys = [['ext', 'ext2x.png'], ['cut', 'cut2x.png'], ['geo', 'geo2x.png'], ['bit_rot', 'bit_rot.png'], ['ship', 'ship2x.png'], ['caustic', 'caustic.png'], ['rov_ext', 'rov_ext.png'], ['rov_cut', 'rov_cut.png'], ['rov_ship', 'rov_ship.png']];
   for (const n of ['ext', 'cut', 'geo']) for (const s of ['l', 'r']) keys.push([`${n}_${s}`, `${n}_${s}.png`]);
   for (const k of Object.keys(G.rams)) keys.push([k + '_block', k + '_block.png'], [k + '_rod', k + '_rod.png']);
   await Promise.all(keys.map(([k, f]) => load(k, 'assets/' + f)).concat([600, 700, 500].map(w => document.fonts.load(font(30, w), 'Aa'))));
   lay = document.createElement('canvas'); lay.width = W; lay.height = H; layx = lay.getContext('2d'); layx.imageSmoothingQuality = 'high';
   PAT.mud = ctx.createPattern(makeMud(false), 'repeat');
+  PAT.caustic = ctx.createPattern(A.caustic, 'repeat');
+  scr = document.createElement('canvas'); scr.width = W; scr.height = H; scrx = scr.getContext('2d'); scrx.imageSmoothingQuality = 'high';
   for (let i = 0; i < 4; i++) { const g = document.createElement('canvas'); g.width = 480; g.height = 270; const gx = g.getContext('2d'), im = gx.createImageData(480, 270), R = rng(90 + i); for (let p = 0; p < im.data.length; p += 4) { const v = R() * 255; im.data[p] = im.data[p + 1] = im.data[p + 2] = v; im.data[p + 3] = 255; } gx.putImageData(im, 0, 0); grain.push(g); }
   window.READY = true;
-  return { total: TOTAL, tl: { rev: T_REV, kick: T_KICK, pumpsOff: T_PUMPS_OFF, cmd: T_CMD, ann: T_ANN, ram: T_RAM, choke: T_CHOKE, kill: T_KILL, shear: T_SHEAR }, scenes: [], events: [] };
+  const tl0 = { rev: T_REV, kick: T_KICK, pumpsOff: T_PUMPS_OFF, cmd: T_CMD, ann: T_ANN, ram: T_RAM, choke: T_CHOKE, kill: T_KILL, shear: T_SHEAR };
+  return { total: FILM, pre: PRE, breaks: BREAKS, tl: Object.fromEntries(Object.entries(tl0).map(([k, v]) => [k, filmTime(v)])), oldtl: { rev: T_REV, kick: T_KICK, pumpsOff: T_PUMPS_OFF, cmd: T_CMD, ann: T_ANN, ram: T_RAM, choke: T_CHOKE, kill: T_KILL, shear: T_SHEAR }, scenes: [], events: [] };
 }

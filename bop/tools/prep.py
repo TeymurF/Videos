@@ -14,7 +14,25 @@ def load(n): return np.asarray(Image.open(f'src/assets/{n}.webp').convert('RGB')
 def up(a): return np.asarray(Image.fromarray(np.clip(a, 0, 255).astype(np.uint8)).resize((a.shape[1] * K, a.shape[0] * K), Image.LANCZOS).filter(ImageFilter.UnsharpMask(2, 50, 2)), dtype=np.float32)
 
 ext, cut, geo = up(load('ext')), up(load('cut')), up(load('geo'))
-Image.fromarray(ext.astype(np.uint8)).save('src/assets/ext2x.png')
+grow = lambda m, n: np.asarray(Image.fromarray((m * 255).astype(np.uint8)).filter(ImageFilter.MaxFilter(n))) > 0
+ROVS = {'ext': (880, 596, 1004, 706), 'cut': (866, 376, 1014, 504)}
+geo_out_rov = {}
+def rov_cut(a, name, box):
+    m = poly_mask(a.shape, rects=[box], feather=2.5)
+    geo_out_rov[name] = save_rgba(f'src/assets/rov_{name}.png', a, m, (box[0] - 4, box[1] - 4, box[2] + 4, box[3] + 4))
+    hole = poly_mask(a.shape, rects=[box]) > .05
+    return pushpull(a, ~hole)
+ext_b = rov_cut(ext, 'ext', ROVS['ext'])
+Image.fromarray(np.clip(ext_b, 0, 255).astype(np.uint8)).save('src/assets/ext2x.png')
+# ship: fish painted out (animated instead), ROV cut out
+ship = up(load('ship'))
+reg = poly_mask(ship.shape, rects=[(4, 318, 250, 446)]) > .5
+lum = ship.mean(axis=2); bl = np.asarray(Image.fromarray(np.clip(lum, 0, 255).astype(np.uint8)).filter(ImageFilter.GaussianBlur(10)), dtype=np.float32)
+fish = reg & (np.abs(lum - bl) > 9)
+fish = grow(fish, 7)
+ship = pushpull(ship, ~fish)
+ship = rov_cut(ship, 'ship', (660, 1168, 762, 1234))
+Image.fromarray(np.clip(ship, 0, 255).astype(np.uint8)).save('src/assets/ship2x.png')
 Image.fromarray(geo.astype(np.uint8)).save('src/assets/geo2x.png')
 
 # ---------- moving parts of the cutaway (original px) ----------
@@ -35,9 +53,10 @@ for k, r in RAMS.items():
     geo_out['rams'][k] = {'block': save_rgba(f'src/assets/{k}_block.png', cut, np.clip(bm, 0, 1), (min(xs) - 1, min(ys) - 1, max(xs) + 1, max(ys) + 1)),
                           'rod': save_rgba(f'src/assets/{k}_rod.png', cut, rm, r['rod']), 'rodbox': r['rod']}
     moving |= (bm > .3) | (rm > .3)
-grow = lambda m, n: np.asarray(Image.fromarray((m * 255).astype(np.uint8)).filter(ImageFilter.MaxFilter(n))) > 0
 moving = grow(moving, 3)
 base = pushpull(cut, ~moving)
+base = rov_cut(base, 'cut', ROVS['cut'])
+geo_out['rov'] = geo_out_rov
 # shear ram cavities behind the blocks: dark slot, rows limited to the block so the housing edges stay
 for x0, x1 in ((425, 459), (567, 602)):
     for y in range(677 * K, 718 * K):
