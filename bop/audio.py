@@ -58,9 +58,25 @@ n = int(.6 * SR); x = np.arange(n) / SR; add(mix, band(800, 9000, 11, n) * np.ex
 clunk(ft(tl['shear'] + 1.0), 1.4, 38)
 for e in [12.5, 27.6, 31.2, 34.2, 37.2, 40.8, 47.2, 52.6]:
     n = int(1.1 * SR); x = np.arange(n) / SR; add(mix, band(200, 2500, int(e * 31), n) * np.sin(np.pi * x / 1.1) ** 3, ft(e), .05)
+# ---- narration (out/narration.json from narrate.mjs), with the background ducked under the voice
+import os
+voice = np.zeros(N); speech = np.zeros(N)
+if os.path.exists('out/narration.json'):
+    for ln in json.load(open('out/narration.json')):
+        with wave.open(ln['file']) as w:
+            sr = w.getframerate(); a = np.frombuffer(w.readframes(w.getnframes()), '<i2').astype(np.float64) / 32767
+        n = int(round(len(a) * SR / sr)); spec = np.fft.rfft(a); o = np.zeros(n // 2 + 1, complex); k = min(len(spec), len(o)); o[:k] = spec[:k]
+        clip = np.fft.irfft(o, n) * (n / len(a)); add(voice, clip, ln['at'])
+        s0, s1 = ln['at'], ln['at'] + len(clip) / SR
+        speech = np.maximum(speech, np.clip((t - s0 + .3) / .3, 0, 1) * np.clip((s1 + .45 - t) / .45, 0, 1))
 mix = mix[:int(TOTAL * SR)]; tm = np.arange(len(mix)) / SR
 mix *= np.clip(tm / .8, 0, 1) * np.clip((TOTAL - tm) / 1.2, 0, 1)
-mix = np.tanh(mix * 2.2); mix *= .9 / np.max(np.abs(mix))
+mix = np.tanh(mix * 2.2); mix *= .5 / np.max(np.abs(mix))
+if np.any(voice):
+    voice = voice[:len(mix)]; speech = speech[:len(mix)]
+    voice *= .21 / np.sqrt(np.mean(voice[np.abs(voice) > .01] ** 2))
+    mix = mix * (1 - .55 * speech) + np.tanh(voice * 1.2) / 1.2
+mix *= .92 / np.max(np.abs(mix))
 pcm = (mix * 32767).astype('<i2')
 with wave.open('out/audio.wav', 'wb') as w:
     w.setnchannels(2); w.setsampwidth(2); w.setframerate(SR); w.writeframes(np.repeat(pcm[:, None], 2, axis=1).tobytes())
