@@ -1,0 +1,3 @@
+out/*
+!out/bop.mp4
+src/assets/*.png

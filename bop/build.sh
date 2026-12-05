@@ -1,0 +1,11 @@
+#!/usr/bin/env bash
+# Builds out/bop.mp4 from the three source images in src/assets (exterior, cutaway, geology).
+# Requires: python3 + numpy + pillow, node + playwright (with Chromium), ffmpeg.
+set -euo pipefail
+cd "$(dirname "$0")"
+export NODE_PATH="${NODE_PATH:-$(npm root -g)}"
+python3 tools/prep.py
+node render.mjs --meta
+python3 audio.py
+node render.mjs --workers "${WORKERS:-4}" --name master.mp4
+ffmpeg -loglevel error -y -i out/master.mp4 -c:v libx264 -preset slow -crf 23 -pix_fmt yuv420p -c:a copy -movflags +faststart out/bop.mp4
