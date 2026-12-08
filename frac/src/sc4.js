@@ -2,7 +2,12 @@
 // Close on the surface (wellhead, casing and cement through the fresh-water layer), out to the whole well as the
 // depth is named, then in toward the toe, where the next shot goes inside the casing. The picture is close to
 // scale in depth and length (~257 px per km); the diameters are not.
-const CAM_5 = [[-0.5, 372, 238, 2.62], [3.5, 392, 262, 2.46], [6.0, 768, 545, 1.26], [7.6, 780, 560, 1.3], [9.4, 1010, 794, 2.35]];
+// Picture coordinates are the widened picture's (the painting sits G.well.ex px in from its left edge).
+// Base framing (the frac tree whole, with room above it), then: a slow drift down the casing; out to the whole well,
+// tree to toe; a slight drift toward the toe; down and in onto the lateral near the toe, nearly done as the shot
+// dissolves into the casing.
+const CAM_5B = [404, 220, 2.62];
+const CAM_5 = [[-0.5, 4.0, 18, 18, 2.48 / 2.62], [3.3, 6.6, 406.5, 232, 1.17 / 2.48], [5.9, 8.5, 16, 2, 1.008], [7.5, 9.9, 44.3, 378, 2.5 / (1.17 * 1.008)]];
 
 // ---------- the fresh water: it seeps slowly through the gravel (the grains stay put; only the light on the water moves) ----------
 let AQ = null;
@@ -55,15 +60,15 @@ function drawWellWorld(c, t) {
 }
 function scene_well(c, t) {
   clear(c, '#0d0c0b');
-  const cam = u => camSpline(CAM_5, u);
+  const cam = u => camMoves(CAM_5B, CAM_5, u, G.well.pw, G.well.ph);
   // the water's shimmer is computed once per frame (it barely moves within a shutter)
   const cm = cam(t), vis = (G.well.aq[3] - cm.cy) * cm.s + H / 2 > -60 && (G.well.aq[1] - cm.cy) * cm.s + H / 2 < H + 60;
   if (AQ && vis) runShaderAq(t);
   camBlurDraw(c, cam, t, x => drawWellWorld(x, t));
-  const g = G.well;
-  // depth: the surface to the lateral's level; then the lateral, heel to toe
-  const kv = ease(lin(t, 4.3, 1.4)), kh = ease(lin(t, 6.25, 1.2)), out = 1 - lin(t, 8.15, .45);
-  dimLine(c, 100, g.surf, 100, g.yc, kv * out, [[[109, g.yc], [246, g.yc], .98]], 'DEPTH', '~3 km', Math.min(lin(t, 5.1, .45), out), [100, (g.surf + g.yc) / 2]);
+  const g = G.well, E = g.ex;
+  // depth: the surface to the lateral's level (beside the well); then the lateral, heel to toe
+  const kv = ease(lin(t, 4.3, 1.4)), kh = ease(lin(t, 6.25, 1.2)), out = 1 - lin(t, 8.0, .4);
+  dimLine(c, E + 84, g.surf, E + 84, g.yc, kv * out, [[[E + 93, g.yc], [E + 246, g.yc], .98]], 'DEPTH', '~3 km', Math.min(lin(t, 5.1, .45), out), [E + 84, (g.surf + g.yc) / 2]);
   dimLine(c, g.heel, 830, g.toe, 830, kh * out, [[[g.heel, 821], [g.heel, 874], 0], [[g.toe, 821], [g.toe, 873], .98]], 'LATERAL', '~3 km', Math.min(lin(t, 6.9, .45), out), [(g.heel + g.toe) / 2, 830]);
 }
 function runShaderAq(t) {
@@ -75,9 +80,9 @@ function runShaderAq(t) {
   });
 }
 function labels_well(c, t, T) {
-  const t0 = SC.well[0];
-  labels(c, T, [[t0 + .45, t0 + 4.2, 190, 330, 150, 80, 'Steel casing'], [t0 + 1.15, t0 + 4.2, 210, 296, 160, -40, 'Cement'],
-    [t0 + 2.85, t0 + 4.6, 430, 206, 70, -120, 'Fresh water'], [t0 + 6.6, t0 + 8.3, 1262, 868, -40, -150, 'Shale']]);
+  const t0 = SC.well[0], E = G.well.ex;
+  labels(c, T, [[t0 + .45, t0 + 4.2, E + 190, 330, 150, 80, 'Steel casing'], [t0 + 1.15, t0 + 4.2, E + 210, 296, 160, -40, 'Cement'],
+    [t0 + 2.85, t0 + 4.6, E + 430, 206, 70, -120, 'Fresh water'], [t0 + 6.6, t0 + 8.4, E + 1262, 868, -40, -150, 'Shale']]);
   // a reminder that the pipe is drawn far too wide (6 km of well would make it a hairline)
   const a = win(t, .4, 8.5, .5); if (a <= 0) return;
   c.save(); c.globalAlpha = a * .85; c.font = font(24, 600); c.textAlign = 'right'; c.textBaseline = 'alphabetic';

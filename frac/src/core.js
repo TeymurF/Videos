@@ -210,30 +210,15 @@ function motionBlur(c, n, span, draw) {
   }
   c.save(); c.setTransform(1, 0, 0, 1, 0, 0); c.globalAlpha = 1; c.globalCompositeOperation = 'source-over'; c.drawImage(acc, 0, 0); c.restore();
 }
-// a camera through keyframes [t, cx, cy, s] with continuous velocity (monotone cubic: no overshoot; it stops only
-// at the first and last key), kept inside the picture
-const SPL = new Map();
-function pchip(T, v) {
-  const n = T.length, d = [], m = new Array(n).fill(0);
-  for (let i = 0; i < n - 1; i++) d.push((v[i + 1] - v[i]) / (T[i + 1] - T[i]));
-  for (let i = 1; i < n - 1; i++) {
-    if (d[i - 1] * d[i] <= 0) continue;
-    const h0 = T[i] - T[i - 1], h1 = T[i + 1] - T[i];
-    m[i] = 3 * (h0 + h1) / ((2 * h1 + h0) / d[i - 1] + (h1 + 2 * h0) / d[i]);
-  }
-  return m;
-}
-function camSpline(K, t, pw = 1536, ph = 1024) {
-  if (!SPL.has(K)) { const T = K.map(k => k[0]), V = [1, 2, 3].map(j => K.map(k => j === 3 ? Math.log(k[j]) : k[j])); SPL.set(K, { T, V, M: V.map(v => pchip(T, v)) }); }
-  const { T, V, M } = SPL.get(K), n = T.length;
-  const at = j => {
-    if (t <= T[0]) return V[j][0]; if (t >= T[n - 1]) return V[j][n - 1];
-    let i = 1; while (t > T[i]) i++;
-    const h = T[i] - T[i - 1], u = (t - T[i - 1]) / h, u2 = u * u, u3 = u2 * u;
-    return (2 * u3 - 3 * u2 + 1) * V[j][i - 1] + (u3 - 2 * u2 + u) * h * M[j][i - 1] + (-2 * u3 + 3 * u2) * V[j][i] + (u3 - u2) * h * M[j][i];
-  };
-  const s = Math.exp(at(2)), hw = W / 2 / s, hh = H / 2 / s;
-  return { cx: clamp(at(0), hw, pw - hw), cy: clamp(at(1), hh, ph - hh), s };
+// a camera made of overlapping moves [t0, t1, dx, dy, zoom factor] added to a base [cx, cy, s], each eased with a
+// quintic, so that speed and acceleration never jump (a slow drift can run into a big move and out of it again);
+// kept inside the picture (pw x ph)
+const S5 = x => { x = clamp(x); return x * x * x * (x * (x * 6 - 15) + 10); };
+function camMoves(base, moves, t, pw = 1536, ph = 1024) {
+  let cx = base[0], cy = base[1], ls = Math.log(base[2]);
+  for (const [a, b, dx, dy, z] of moves) { const k = S5((t - a) / (b - a)); cx += dx * k; cy += dy * k; ls += Math.log(z) * k; }
+  const s = Math.exp(ls), hw = W / 2 / s, hh = H / 2 / s;
+  return { cx: clamp(cx, hw, pw - hw), cy: clamp(cy, hh, ph - hh), s };
 }
 // the world drawn under several cameras spread over the shutter (half a frame) and averaged, when it moves fast
 // enough to smear; the running mean keeps 8-bit error under a level

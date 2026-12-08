@@ -7,9 +7,11 @@ Changes to the picture, so that it shows a well being fractured and its proporti
   depth scale is ~257 px per km, which puts the fresh-water layer at ~250-420 m): the toe (float collar and shoe) is
   moved back along the pipe and the rock is filled in behind it;
 - the lateral gets the same cement sheath as the rest of the well (the painting has only a hairline there), closed
-  round the shoe at the toe."""
+  round the shoe at the toe;
+- the picture is carried on a little past the painting's left, right and bottom edges (room for the wide shot and the
+  push-in at 16:9)."""
 import numpy as np
-from common import load, up, save, blur, write_geo, debug, grow, K, bil, fill_lines
+from common import load, up, save, blur, write_geo, debug, grow, K, bil, fill_lines, quilt_on, carry_on
 from layers import poly_mask, synth_texture
 
 img = up(load('well'))
@@ -141,6 +143,25 @@ img = img * (1 - .5 * wl[..., None])
 debug('well_lat', img, (), box=(150, 700, 520, 930), scale=2)
 debug('well_toe', img, (), box=(950, 850, 1180, 935), scale=3)
 
+
+# ---------------- the picture carried on past its edges ----------------
+# At 16:9 the painting's 3:2 is too short for the wide shot (the frac tree to the toe in one frame needs a little
+# more width than height allows), and the push-in that ends on the lateral needs rock below it (the lateral lies only
+# 130 px above the painting's bottom edge). So the painting goes on 32 px to the left, 96 to the right and 48 below.
+# Sides: quilted from blocks of the rock beside the edge (each matched to the beds at the edge and to the block above
+# it, and joined along the seams of least difference); the sky is mirrored, and so is the ground on the left (the
+# frac site's trailers stand just inside the edge there). Below: the shale under the lateral, copied down.
+EXL, EXR, EXB = 32, 96, 48
+rows = (np.arange(img.shape[0]) + .5) / K
+img = quilt_on(img, EXR, (TOE + 15, 1536), keep=np.clip((101 - rows) / 3, 0, 1))
+Wr = 1536 + EXR      # the left side, done on the picture flipped: blocks from the rock left of the well (x < 110)
+img = quilt_on(img[:, ::-1], EXL, (Wr - 110, Wr), O=12, keep=np.clip((126 - rows) / 3, 0, 1))[:, ::-1]
+img, db = carry_on(img.transpose(1, 0, 2), EXB, (60, 100), O=8, align=False)
+img = img.transpose(1, 0, 2)
+PW, PH = img.shape[1] // K, img.shape[0] // K
+debug('well_ext', img, (), box=(0, 0, PW, PH), scale=.25)
+print('picture carried on to', PW, 'x', PH, '(shale below copied from %.0f px up)' % db)
+
 save('src/assets/well2x.png', img)
 
 # ---------------- the frac tree ----------------
@@ -148,15 +169,16 @@ import tree3d
 spr = tree3d.to_sprite(tree3d.render(tree3d.build()), K)
 from PIL import Image
 Image.fromarray(spr.astype(np.uint8), 'RGBA').save('src/assets/well_tree.png')
-TREE = {'x': XV + tree3d.XA, 'y': SURF - tree3d.YB, 'w': tree3d.XB - tree3d.XA, 'h': tree3d.YB - tree3d.YA}
+TREE = {'x': EXL + XV + tree3d.XA, 'y': SURF - tree3d.YB, 'w': tree3d.XB - tree3d.XA, 'h': tree3d.YB - tree3d.YA}
 
-# ---------------- geometry for the scene ----------------
+# ---------------- geometry for the scene (in the widened picture: x + EXL) ----------------
 write_geo('well', {
-    'xv': XV, 'yc': YC, 'R': R, 'bc': BC, 'toe': TOE, 'surf': SURF,
-    'heel': BC[0],
+    'pw': PW, 'ph': PH, 'ex': EXL,                            # the picture's size; how far the painting moved right
+    'xv': EXL + XV, 'yc': YC, 'R': R, 'bc': (EXL + BC[0], BC[1]), 'toe': EXL + TOE, 'surf': SURF,
+    'heel': EXL + BC[0],
     'tree': TREE,                                           # the frac tree sprite (picture px)
-    'aq': [0, 176, 1536, 240],                                # the fresh-water layer's box
-    'aqHole': [118, 176, 228, 240],                           # the cemented casing through it (not water)
+    'aq': [0, 176, PW, 240],                                  # the fresh-water layer's box
+    'aqHole': [EXL + 118, 176, EXL + 228, 240],               # the cemented casing through it (not water)
     'kmPx': (YC - SURF) / 3.0,
 })
 print('well ok: toe', TOE, 'depth px', YC - SURF, 'lateral px', TOE - BC[0])

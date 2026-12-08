@@ -96,3 +96,106 @@ def fill_lines(a, mask, box, axis=0, off=3, tex=1.0):
     out = A.copy(); out[M] = (L + T * tex)[M]
     if axis == 1: out = out.transpose(1, 0, 2)
     a[y0:y1, x0:x1] = out
+
+
+def _g1(v, s):
+    """1D gaussian smoothing, edges held"""
+    r = int(3 * s) + 1; k = np.exp(-np.arange(-r, r + 1) ** 2 / (2. * s * s)); k /= k.sum()
+    return np.convolve(np.pad(v, r, mode='edge'), k, mode='valid')
+
+
+def _seam(E):
+    """the least-cost path from top to bottom through E (rows x cols), moving at most one column per row; the
+    column on each row"""
+    H_, w = E.shape
+    acc = E.copy(); back = np.zeros((H_, w), int)
+    for y in range(1, H_):
+        p = acc[y - 1]
+        cand = np.stack([np.r_[np.inf, p[:-1]], p, np.r_[p[1:], np.inf]])
+        back[y] = cand.argmin(0) - 1; acc[y] += cand.min(0)
+    s = np.zeros(H_, int); s[-1] = acc[-1].argmin()
+    for y in range(H_ - 1, 0, -1): s[y - 1] = s[y] + back[y, s[y]]
+    return s
+
+
+def carry_on(a, n, D, O=8, keep=None, align=True):
+    """the picture (2x, HxWx3) carried on n px past its right edge with a copy of itself from further in. The offset
+    is the one in the range D = (lo, hi) (picture px) whose copy best matches the last O px; with align, the copy is
+    also moved up or down row by row (smoothly) so that its beds meet the ones at the edge. Picture and copy are
+    joined along the seam of least difference through those O px. keep (per row, 0..1): rows that are mirrored at
+    the edge instead (sky). Returns the new picture and the offset used."""
+    e, o = int(n * K), int(O * K)
+    H_, W_ = a.shape[:2]
+    L = blur(a, 1.0 * K).mean(2)
+    best = None
+    for d in range(int(D[0] * K), int(D[1] * K) + 1, 2):
+        df = (L[:, W_ - o:W_] - L[:, W_ - o - d:W_ - d]) ** 2
+        if keep is not None: df = df * (1 - keep[:, None])
+        if best is None or df.mean() < best[0]: best = (df.mean(), d)
+    d = best[1]
+    dy = np.zeros(H_, np.float32)
+    if align:
+        pe = L[:, W_ - o:W_].mean(1); ps = L[:, W_ - o - d:W_ - d].mean(1)
+        sh = np.arange(-12, 13)
+        cost = np.stack([_g1((pe - np.roll(ps, s)) ** 2, 20) for s in sh])
+        dy = _g1(sh[cost.argmin(0)].astype(np.float32), 24)
+    cols = (np.arange(W_ - o, W_ + e) - d)[None, :]
+    ys = np.clip(np.arange(H_)[:, None] - dy[:, None], 0, H_ - 1.001)
+    y0 = np.floor(ys).astype(int); fy = (ys - y0)[..., None]
+    C = a[y0, cols] * (1 - fy) + a[y0 + 1, cols] * fy
+    # the seam: top to bottom through the overlap, kept 3 px clear of either side of it
+    E = blur(((a[:, W_ - o:W_] - C[:, :o]) ** 2).sum(2), 1.0)
+    E[:, :3] = 1e9; E[:, o - 3:] = 1e9
+    s = _seam(E)
+    m = np.clip((np.arange(o)[None, :] - s[:, None]) / 3 + .5, 0, 1)[..., None]
+    ov = a[:, W_ - o:W_] * (1 - m) + C[:, :o] * m
+    ext = C[:, o:]
+    if keep is not None:
+        k = keep[:, None, None]
+        ext = ext * (1 - k) + a[:, W_ - np.arange(1, e + 1)] * k
+        ov = ov * (1 - k) + a[:, W_ - o:W_] * k
+    b = a.copy(); b[:, W_ - o:W_] = ov
+    return np.concatenate([b, ext], axis=1), d / K
+
+
+def quilt_on(a, n, src, O=16, BH=40, OV=10, dy=24, keep=None):
+    """the picture (2x, HxWx3) carried on n px past its right edge, quilted from blocks of itself (picture px): each
+    block (BH tall, O + n wide) comes from the columns src = (x0, x1), within dy rows of where it goes, whichever
+    matches best both the picture's last O columns and the block laid above it (OV rows); each is joined to them
+    along the seams of least difference. keep (per row, 0..1): rows that are mirrored at the edge instead (sky)."""
+    from numpy.lib.stride_tricks import sliding_window_view as swv
+    e, o, bh, ov, dr = int(n * K), int(O * K), int(BH * K), int(OV * K), int(dy * K)
+    H_, W_ = a.shape[:2]; bw = o + e
+    sx0, sx1 = int(src[0] * K), int(src[1] * K) - bw
+    out = np.concatenate([a, np.zeros((H_, e, 3), np.float32)], axis=1)
+    y = 0
+    while y < H_:
+        h = min(bh, H_ - y)
+        TL = out[y:y + h, W_ - o:W_].transpose(0, 2, 1)[:, None]
+        TT = out[y:y + ov, W_ - o:W_ + e].transpose(0, 2, 1)[:, None] if y > 0 else None
+        best = (np.inf, 0, 0)
+        for sy in range(max(0, y - dr), min(H_ - h, y + dr) + 1, 2):
+            band = a[sy:sy + h, sx0:sx1 + bw]
+            err = ((swv(band[:, :sx1 - sx0 + o], o, axis=1)[:, ::2] - TL) ** 2).sum((0, 2, 3))
+            if TT is not None: err = err + ((swv(band[:ov], bw, axis=1)[:, ::2] - TT) ** 2).sum((0, 2, 3))
+            i = err.argmin()
+            if err[i] < best[0]: best = (err[i], sy, sx0 + 2 * i)
+        _, sy, sx = best
+        B = a[sy:sy + h, sx:sx + bw]
+        cur = out[y:y + h, W_ - o:W_ + e]
+        Ev = blur(((cur[:, :o] - B[:, :o]) ** 2).sum(2), 1.0); Ev[:, :2] = 1e9; Ev[:, o - 2:] = 1e9
+        sv = _seam(Ev)
+        m = np.ones((h, bw), np.float32)
+        m[:, :o] = np.clip((np.arange(o)[None, :] - sv[:, None]) / 2 + .5, 0, 1)
+        if y > 0:
+            Eh = blur(((cur[:ov] - B[:ov]) ** 2).sum(2), 1.0); Eh[:2] = 1e9; Eh[ov - 2:] = 1e9
+            sh_ = _seam(Eh.T)
+            m[:ov] *= np.clip((np.arange(ov)[:, None] - sh_[None, :]) / 2 + .5, 0, 1)
+        out[y:y + h, W_ - o:W_ + e] = cur * (1 - m[..., None]) + B * m[..., None]
+        if y + h >= H_: break
+        y += bh - ov
+    if keep is not None:
+        k = keep[:, None, None]
+        out[:, W_:] = out[:, W_:] * (1 - k) + a[:, W_ - np.arange(1, e + 1)] * k
+        out[:, W_ - o:W_] = out[:, W_ - o:W_] * (1 - k) + a[:, W_ - o:W_] * k
+    return out
