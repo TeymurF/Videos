@@ -221,20 +221,21 @@ function camMoves(base, moves, t, pw = 1536, ph = 1024) {
   return { cx: clamp(cx, hw, pw - hw), cy: clamp(cy, hh, ph - hh), s };
 }
 // the world drawn under several cameras spread over the shutter (half a frame) and averaged, when it moves fast
-// enough to smear; the running mean keeps 8-bit error under a level
-function camBlurDraw(c, camFn, t, draw, shutter = 1 / 60) {
+// enough to smear; the running mean keeps 8-bit error under a level. `extra`: how far (screen px) something in the
+// world moves over the shutter, for things that move fast under a still camera; draw gets each sub-frame's time.
+function camBlurDraw(c, camFn, t, draw, shutter = 1 / 60, extra = 0) {
   const a = camFn(t - shutter / 2), b = camFn(t + shutter / 2);
   let mv = 0;
   for (const [x, y] of [[0, 0], [W, 0], [0, H], [W, H], [W / 2, H / 2]]) {
     const wx = (x - W / 2) / a.s + a.cx, wy = (y - H / 2) / a.s + a.cy;
     mv = Math.max(mv, Math.hypot((wx - b.cx) * b.s + W / 2 - x, (wy - b.cy) * b.s + H / 2 - y));
   }
-  const n = Math.min(10, Math.ceil(mv / 2.2));
-  if (n <= 1) { applyCam(c, camFn(t)); draw(c); return; }
+  const n = Math.min(10, Math.ceil(Math.max(mv, extra) / 2.2));
+  if (n <= 1) { applyCam(c, camFn(t)); draw(c, t); return; }
   const [acc, ax] = mbCanvas('acc'), [tmp, tx] = mbCanvas('tmp');
   for (let i = 0; i < n; i++) {
     tx.setTransform(1, 0, 0, 1, 0, 0); tx.globalAlpha = 1; tx.globalCompositeOperation = 'source-over'; tx.fillStyle = '#000'; tx.fillRect(0, 0, W, H);
-    applyCam(tx, camFn(t + ((i + .5) / n - .5) * shutter)); draw(tx);
+    const ts = t + ((i + .5) / n - .5) * shutter; applyCam(tx, camFn(ts)); draw(tx, ts);
     ax.setTransform(1, 0, 0, 1, 0, 0); ax.globalCompositeOperation = 'source-over'; ax.globalAlpha = 1 / (i + 1); ax.drawImage(tmp, 0, 0);
   }
   ax.globalAlpha = 1;
