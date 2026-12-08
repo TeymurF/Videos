@@ -30,6 +30,19 @@ def blur(a, r):
     return np.dstack([blur(a[..., i], r) for i in range(a.shape[2])])
 
 
+def fblur(a, s):
+    """gaussian blur in float (three box blurs each way), edges held"""
+    w = int(round(np.sqrt(4 * s * s + 1))); w += 1 - w % 2; r = w // 2
+    a = np.asarray(a, np.float64)
+    for ax in (0, 1):
+        for _ in range(3):
+            pad = [(0, 0)] * a.ndim; pad[ax] = (r + 1, r)
+            c = np.cumsum(np.pad(a, pad, mode='edge'), axis=ax)
+            n = a.shape[ax]
+            a = (np.take(c, np.arange(w, w + n), axis=ax) - np.take(c, np.arange(0, n), axis=ax)) / w
+    return a
+
+
 def grow(m, n):
     return np.asarray(Image.fromarray((m * 255).astype(np.uint8)).filter(ImageFilter.MaxFilter(n))) > 0
 

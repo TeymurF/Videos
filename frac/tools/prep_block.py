@@ -9,7 +9,7 @@ geo.block: each fracture's outline (its left and right edges, per row), where th
 top of its sand; the well's centre line and radius."""
 import numpy as np
 from PIL import Image, ImageFilter
-from common import K, load, up, save, save_rgba, blur, write_geo, debug
+from common import K, load, up, save, save_rgba, blur, write_geo, debug, fblur
 
 bf = load('block_frac'); bb = load('block')
 H, W = bf.shape[:2]
@@ -68,19 +68,6 @@ def lens_mask(ys, lo, hi, pad=0.0, soft=1.0):
         dv = min(y - ys[0], ys[-1] - y) + pad
         m[r] = np.clip(np.minimum(d, dv * 1.5) / soft + .5, 0, 1)
     return m
-
-
-def fblur(a, s):
-    """gaussian blur in float (three box blurs each way), edges held"""
-    w = int(round(np.sqrt(4 * s * s + 1))); w += 1 - w % 2; r = w // 2
-    a = np.asarray(a, np.float64)
-    for ax in (0, 1):
-        for _ in range(3):
-            pad = [(0, 0)] * a.ndim; pad[ax] = (r + 1, r)
-            c = np.cumsum(np.pad(a, pad, mode='edge'), axis=ax)
-            n = a.shape[ax]
-            a = (np.take(c, np.arange(w, w + n), axis=ax) - np.take(c, np.arange(0, n), axis=ax)) / w
-    return a
 
 
 def shifted(a, dx, dy):
