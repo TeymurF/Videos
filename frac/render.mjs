@@ -1,5 +1,5 @@
 // Renders the animation to video.
-//   node render.mjs --meta            write out/meta.json and out/captions.srt only
+//   node render.mjs --meta            write out/meta.json only (and out/captions.srt when the page has cues)
 //   node render.mjs [--workers 4]     render frames, then mux with out/audio.wav if present
 import { createRequire } from 'module';
 import { spawn, execFileSync } from 'child_process';
@@ -14,7 +14,8 @@ const open = async () => { const p = await browser.newPage({ viewport: { width: 
 const first = await open(), meta = await first.evaluate('window.META');
 fs.writeFileSync(path.join(OUT, 'meta.json'), JSON.stringify(meta, null, 1));
 const ts = t => { const ms = Math.round(t * 1000), p = (n, l = 2) => String(n).padStart(l, '0'); return `${p(Math.floor(ms / 3600000))}:${p(Math.floor(ms / 60000) % 60)}:${p(Math.floor(ms / 1000) % 60)},${p(ms % 1000, 3)}`; };
-fs.writeFileSync(path.join(OUT, 'captions.srt'), meta.scenes.flatMap(s => s.cues).map((c, i) => `${i + 1}\n${ts(c.start)} --> ${ts(c.end)}\n${c.text}\n`).join('\n'));
+const cues = meta.scenes.flatMap(s => s.cues);   // none here: audio.py writes the captions from the narration
+if (cues.length) fs.writeFileSync(path.join(OUT, 'captions.srt'), cues.map((c, i) => `${i + 1}\n${ts(c.start)} --> ${ts(c.end)}\n${c.text}\n`).join('\n'));
 console.log(`duration ${meta.total.toFixed(1)} s, ${meta.scenes.length} scenes`);
 if (arg('meta', false)) { await browser.close(); process.exit(0); }
 

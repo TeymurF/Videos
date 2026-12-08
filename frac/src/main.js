@@ -73,8 +73,9 @@ const ASSETS = ['shale_spec', 'shale_glit', 'shale_oil', 'pad_water', 'bl_stream
   'well_tree',
   'ts_head', 'ts_head_sh', 'ts_gun', 'ts_gun_fired', 'ts_gun_sh', 'ts_sub', 'ts_sub_sh', 'ts_set', 'ts_set_sh', 'ts_sleeve', 'ts_sleeve_sh',
   'ts_cage', 'ts_cage_in', 'ts_ball', 'ts_cable', 'ts_plug',
-  ...[1, 2, 3, 4, 5, 6].flatMap(i => ['blk_w' + i, 'blk_s' + i]), 'prop_wall', 'prop_wall_oil', 'prop_oil', 'prop_grains'];
-const PICS = ['shale', 'pad', 'blender', 'pump', 'well', 'casing', 'plug', 'block', 'prop'];
+  ...[1, 2, 3, 4, 5, 6].flatMap(i => ['blk_w' + i, 'blk_s' + i]), 'prop_wall', 'prop_wall_oil', 'prop_oil', 'prop_grains',
+  'pad_f', 'pad_fl', 'pad_flame', 'pad_tm'];
+const PICS = ['shale', 'pad', 'blender', 'pump', 'well', 'casing', 'plug', 'block', 'prop', 'pad_e'];
 
 async function init() {
   const cv = document.getElementById('cv'); ctx = cv.getContext('2d'); ctx.imageSmoothingQuality = 'high';

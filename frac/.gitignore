@@ -1,5 +1,6 @@
 out/*
 !out/hydraulic-fracturing.mp4
+!out/captions.srt
 src/assets/*.png
 tools/__pycache__
 node_modules
