@@ -46,6 +46,7 @@ function overlays(c, T) {
   tag(c, T, 11.4, 16.3, 'FRAC SPREAD', '~40,000 hp');
   tag(c, T, 20.4, 24.2, 'BLENDER', 'Water + sand ≈ 99%');
   tag(c, T, 26.4, 32.3, 'DISCHARGE PRESSURE', '~9,000 psi');
+  tag(c, T, 59.4, 63.6, 'PUMP RATE', '100 bbl/min');
   if (typeof overlayCharts === 'function') overlayCharts(c, T);
   caption(c, T);
 }
@@ -69,8 +70,11 @@ function renderFrame(T) {
 const load = (k, src) => new Promise((res, rej) => { const i = new Image(); i.onload = () => { A[k] = i; res(); }; i.onerror = () => rej(new Error('missing ' + src)); i.src = src; });
 const ASSETS = ['shale_spec', 'shale_glit', 'shale_oil', 'pad_water', 'bl_stream', 'bl_hop', 'caustic', 'turb',
   'pump_bolt', 'pump_hole', 'pump_plunger', 'pump_recip', 'pump_shank', 'pump_small', 'pump_xpin', 'pump_bigend', 'pump_ball', 'pump_dspring', 'pump_sspring', 'pump_sband',
-  'well_tree'];
-const PICS = ['shale', 'pad', 'blender', 'pump', 'well'];
+  'well_tree',
+  'ts_head', 'ts_head_sh', 'ts_gun', 'ts_gun_fired', 'ts_gun_sh', 'ts_sub', 'ts_sub_sh', 'ts_set', 'ts_set_sh', 'ts_sleeve', 'ts_sleeve_sh',
+  'ts_cage', 'ts_cage_in', 'ts_ball', 'ts_cable', 'ts_plug',
+  ...[1, 2, 3, 4, 5, 6].flatMap(i => ['blk_w' + i, 'blk_s' + i])];
+const PICS = ['shale', 'pad', 'blender', 'pump', 'well', 'casing', 'plug', 'block'];
 
 async function init() {
   const cv = document.getElementById('cv'); ctx = cv.getContext('2d'); ctx.imageSmoothingQuality = 'high';
