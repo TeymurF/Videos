@@ -1,6 +1,6 @@
-"""The column picture (src/assets/column.webp) made ready: one of its five side nozzles is taken off (the one at
-y~1209), so the side draws are exactly the fractions we name (gasoline, kerosene, diesel, heavy gas oil; gas leaves
-at the top, the residue at the bottom). The wall and the shell's edge there are copied from ~1 nozzle-gap higher up.
+"""The column picture (src/assets/column.webp) made ready: two of its five side nozzles are taken off (at y~1013
+and y~1209), so the side draws are exactly the fractions we name (naphtha, kerosene, gas oil; gas leaves at the
+top, the residue at the bottom and goes on to the vacuum column). The wall and the shell's edge there are copied from ~1 nozzle-gap higher up.
 The pipes that fade out in mid-air in the picture are carried on to its edge.
 Out: src/assets/col_plate.png
 """
@@ -12,6 +12,7 @@ im = np.asarray(Image.open('src/assets/column.webp').convert('RGB')).astype(np.f
 H, W = im.shape[:2]
 m = np.zeros((H, W), np.float32)
 m[1170:1246, 561:745] = 1
+m[974:1052, 561:745] = 1                # and the one at y~1013 (no heavy gas oil draw any more)
 m = cv2.GaussianBlur(m, (0, 0), 2.5)
 m[:, :558] = 0
 src = np.roll(im, 96, axis=0)          # rows from 96 px higher
@@ -27,7 +28,7 @@ def extend(yc, half, xs, x0, x1):
         hm = np.clip(abs(x - x0) / 8, 0, 1)                             # blend in over 8 px
         a = (vm * hm)[:, None]
         out[rows, x] = out[rows, x] * (1 - a) + prof * a
-for yc in (422, 617, 812, 1013):
+for yc in (422, 617, 812):
     extend(yc, 9, 690, 696, W - 1)
 extend(1368, 19, 172, 168, 0)
 # widened at full resolution (the wall is plain; the pipes go on), so a wide view never shows a stretched edge

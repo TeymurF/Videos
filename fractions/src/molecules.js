@@ -4,8 +4,8 @@
 // angles, chains folded by random dihedral angles (anti or gauche). They drift and tumble slowly.
 const FL = { W: 1672, H: 941, C: [831, 563], R: 321 };
 // colours for the carbon atoms (the residue's own colour is too dark to see on dark oil: a lit version of it)
-const MOLCOL = { gas: [143, 211, 255], gasoline: [246, 238, 196], kerosene: [244, 218, 128], diesel: [234, 172, 66], heavy: [214, 120, 52], residue: [176, 104, 82] };
-const fracOfN = n => n <= 4 ? 'gas' : n <= 10 ? 'gasoline' : n <= 15 ? 'kerosene' : n <= 20 ? 'diesel' : n <= 30 ? 'heavy' : 'residue';
+const MOLCOL = { gas: [143, 211, 255], gasoline: [246, 238, 196], kerosene: [244, 218, 128], diesel: [234, 172, 66], lube: [222, 130, 52], fuel: [196, 92, 62], residue: [150, 124, 116] };
+const fracOfN = n => n <= 4 ? 'gas' : n <= 10 ? 'gasoline' : n <= 14 ? 'kerosene' : n <= 20 ? 'diesel' : n <= 35 ? 'lube' : n <= 50 ? 'fuel' : 'residue';
 
 // ---------- 3D maths ----------
 const v3 = (x, y, z) => [x, y, z];
@@ -82,7 +82,7 @@ const MOLS_DEF = [
   [6, 0, .1, 760, 260, 170], [8, 3, .1, 1760, 300, 160], [7, 0, .15, 240, 250, 180], [9, 0, .15, 930, 880, 150], [5, 0, .1, 1230, 940, 185],
   [12, 0, .15, 690, 690, 175], [14, 1, .15, 90, 560, 195], [16, 0, .2, 1860, 640, 205],
   [18, 0, .2, 520, 1010, 215], [20, 0, .2, 1650, 160, 225],
-  [24, 0, .25, 960, 470, 300], [28, 1, .25, 180, 90, 270], [40, 1, .25, 1760, 1020, 260],
+  [24, 0, .25, 960, 470, 300], [28, 1, .25, 180, 90, 270], [40, 1, .25, 1760, 1020, 260], [56, 2, .3, 60, 1060, 330],
 ];
 const MF = 3000, T_REF = 12.0;   // focal length (px); the layout above is where they are at T_REF
 const molDive = T => 16 * S5((T - 9.6) / 3.2) + 1.5 * (T - 9.6);   // we move forward into the oil (A)

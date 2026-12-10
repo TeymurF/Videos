@@ -13,6 +13,8 @@ It follows the picture (out/meta.json gives the timings):
   the column     a deep hum, the vapour's hiss, liquid running down; on the tray: bubbling through the liquid,
                  the froth's fizz, the overflow over the weir;
   the stack      a soft tick as each fraction is named;
+  the vacuum     its furnace's roar; then inside the column: a hollow low hum, the sprays' hiss, drips, and the
+                 steam ejectors' steady rushing hiss at the top; ticks for its three products;
   the products   a glass ting as each one is lit (a metal tink for the gas cylinder);
   the overview   the whole plant at once, quieter: the pumpjack's creaks, the furnace, the flows; ticks for
                  the tanks' tags; the end.
@@ -64,8 +66,8 @@ def creak(f0, f1, dur, seed):
 
 mix = band(25, 140, 1) * .008 + band(1500, 7000, 2) * .002          # a quiet room under everything
 
-# ---- the pumpjack (0 .. 7.8) and again, far, in the overview (78.6 .. 90) ----
-pjA = env((0, 1), (6.4, 1), (7.8, 0), (78.6, 0), (79.6, .35), (90, .35))
+# ---- the pumpjack (0 .. 7.8) and again, far, in the overview (94 .. end) ----
+pjA = env((0, 1), (6.4, 1), (7.8, 0), (94.0, 0), (95.0, .35), (109, .35))
 mot = sum(a * np.sin(2 * np.pi * f * t + p) for f, a, p in [(50, .5, 0), (100, .32, 1), (150, .16, 2), (200, .08, .5)])
 mix += pjA * (mot * .012 + band(700, 2600, 3) * .004)
 wind = env((0, 1), (7.0, .8), (7.8, 0), (90, 0)) * band(60, 420, 4) * (.6 + .4 * np.sin(2 * np.pi * .09 * t + 1)) * .03
@@ -117,7 +119,8 @@ mix += env((0, 0), (14.6, 0), (15.6, .5), (40.6, .5), (41.2, 0), (90, 0)) * band
 
 # ---- the refinery; the furnace ----
 mix += env((0, 0), (40.2, 0), (41.2, 1), (44.6, 1), (45.4, .5), (51, .3), (51.6, 0), (90, 0)) * (band(30, 140, 14) * .03 + band(1200, 5000, 15) * .004)
-roar = env((0, 0), (44.4, 0), (45.4, .7), (47.8, 1), (50.6, .8), (51.6, 0), (78.6, 0), (79.6, .25), (90, .25))
+roar = env((0, 0), (44.4, 0), (45.4, .7), (47.8, 1), (50.6, .8), (51.6, 0), (69.8, 0), (70.6, .75), (75.4, .75), (76.6, .15), (86.2, .15), (86.6, 0),
+           (94.0, 0), (95.0, .25), (109, .25))
 flick = .7 + .3 * np.abs(band(3, 14, 16))
 mix += roar * flick * (band(40, 320, 17) * .035 + band(1500, 6000, 18) * .006)
 crk = np.zeros(N); tt = 44.5
@@ -128,7 +131,7 @@ mix += crk * float(.01) * np.interp(t, [0, 44.4, 45.4, 51.2, 51.6], [0, 0, 1, 1,
 mix += env((0, 0), (46.8, 0), (47.8, 1), (51, 1), (51.6, 0), (90, 0)) * band(250, 1500, 19) * .008      # the oil in the tubes
 
 # ---- the column; the tray ----
-col = env((0, 0), (50.6, 0), (51.6, 1), (56.6, 1), (57.6, .3), (61.2, .3), (62.2, .8), (70.4, .8), (71.2, 0), (78.6, 0), (79.6, .35), (90, .35))
+col = env((0, 0), (50.6, 0), (51.6, 1), (56.6, 1), (57.6, .3), (61.2, .3), (62.2, .8), (70.0, .8), (70.8, 0), (94.0, 0), (95.0, .35), (109, .35))
 mix += col * (band(35, 110, 20) * .03 + band(1000, 5000, 21) * .006 * (.8 + .2 * np.sin(2 * np.pi * .4 * t)) + band(300, 1600, 22) * .005)
 tray = env((0, 0), (56.6, 0), (57.6, 1), (61.4, 1), (62.2, 0), (90, 0))
 mix += tray * (band(2500, 9000, 23) * .006 * (.7 + .3 * np.abs(band(5, 20, 24))) + band(250, 2500, 25) * .012)  # fizz; the overflow
@@ -138,18 +141,34 @@ while tt < 62.2:
     tt += R.exponential(1 / 45)
 mix += bub * tray * .03
 
+# ---- the vacuum column: a hollow hum, the sprays, drips, the ejectors' rushing steam ----
+vac = env((0, 0), (69.8, 0), (70.6, .45), (75.6, .45), (76.6, 1), (85.8, 1), (86.6, 0), (94.0, 0), (95.0, .3), (109, .3))
+mix += vac * (band(28, 90, 41) * .03 + band(3000, 11000, 42) * .005 * (.85 + .15 * np.sin(2 * np.pi * .23 * t)) + band(500, 2200, 43) * .006)
+spray = env((0, 0), (76.0, 0), (77.0, 1), (85.8, 1), (86.6, 0), (109, 0))
+mix += spray * band(4000, 12000, 44) * .004
+drp = np.zeros(N); tt = 76.4
+while tt < 86.4:
+    f = 700 + R.rand() * 900; add(drp, blip(f, f * 1.3, .05, .015), tt, .3 + .7 * R.rand()); tt += R.exponential(1 / 9)
+mix += drp * spray * .012
+
 # ---- the names: ticks; the products: tings ----
 def tick(at, g=1.0):
     add(mix, ting([(1800, 1), (3600, .3)], .03, .2), at, .02 * g)
 t0, dt = TM['stack']
-for i in range(6): tick(t0 + i * dt)
+for i in range(5): tick(t0 + i * dt)
+t0, dt = TM['vstack']
+for i in range(3): tick(t0 + i * dt)
 t0, dt = TM['tags']
-for i in range(6): tick(t0 + i * dt, .7)
+for i in range(4): tick(t0 + i * dt, .7)
+tick(99.2, .6)
+t0, dt = TM['vtags']
+for i in range(3): tick(t0 + i * dt, .7)
 t0, dt = TM['prod']
-for i in range(6):
+for i in range(7):
     if i == 0: add(mix, ting([(880, 1), (2420, .6), (4100, .3)], .5, 2.0), t0, .03)         # the steel cylinder
+    elif i == 6: add(mix, ting([(1500, 1), (2600, .4)], .25, 1.2), t0 + i * dt, .026)        # the jar, full of bitumen: duller
     else: add(mix, ting([(1900 + 90 * i, 1), (3020 + 140 * i, .55), (5150 + 170 * i, .25)], .55, 2.0), t0 + i * dt, .028)
-mix += env((0, 0), (70.4, 0), (71.4, 1), (78.6, 1), (79.4, 0), (90, 0)) * band(60, 300, 26) * .004
+mix += env((0, 0), (86.0, 0), (87.0, 1), (94.0, 1), (94.8, 0), (109, 0)) * band(60, 300, 26) * .004
 
 # ---- whooshes: the cuts between scenes, then the long moves (softer) ----
 for k, (a, b) in enumerate(CUTS):

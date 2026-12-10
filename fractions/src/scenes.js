@@ -1,8 +1,9 @@
 // The film: crude oil comes up at a pumpjack -> what it is made of -> a lab distillation (one flask heated step by
-// step: gas, gasoline, kerosene, diesel come off in turn, the residue stays) -> the refinery does the same without
-// stopping: the furnace, the column (sorted by height), the products. Short English captions, no voice.
+// step: gas, naphtha, kerosene, gas oil come off in turn, the residue stays) -> the refinery does the same without
+// stopping: the furnace, the atmospheric column, then the vacuum unit for the heavy oils, the seven products.
+// Short English captions, no voice.
 // Deterministic: renderFrame(T) draws any moment.
-const TOTAL = 90;
+const TOTAL = 109;
 let ctx, cv, grain = [], SCN = null, SCNX = null;
 
 // ---------- scene 1: the pumpjack ----------
@@ -33,16 +34,26 @@ const camFu = T => keyCam(K_FU, T);
 const FIT_COLV = H / COL.H, FIT_TR = W / TRY.W;
 const M_FU_COL = { CA: [1300, 707], CB: [175, COL.FEED], k: 40 / 45 };
 const K_COL = [[51.2, 175, COL.FEED, FIT_FU * 2.3 / (40 / 45)], [52.8, 420, 1318, 1.5], [53.8, 420, 1318, 1.5], [56.2, 445, 520, 1.15], [57.4, 445, 650, 2.5]];
-const K_COL2 = [[61.2, 470, 836, FIT_COLV * 1.25], [62.6, 470, 836, FIT_COLV], [70, 470, 836, FIT_COLV]];
+const K_COL2 = [[61.2, 470, 836, FIT_COLV * 1.25], [62.6, 470, 836, FIT_COLV], [71, 470, 836, FIT_COLV]];
 const camCol = T => T < 51.2 ? camMap(camFu(T), M_FU_COL) : T < 59 ? keyCam(K_COL, T) : keyCam(K_COL2, T);
 const K_TRY = [[56.6, 836, 470, FIT_TR * .96], [61.8, 836, 480, FIT_TR * 1.12]];
 const camTry = T => keyCam(K_TRY, T);
 
-// ---------- scene 9: the products; scene 10: the whole chain ----------
+// ---------- scene 8: the vacuum unit; scene 9: the vacuum column cut open ----------
+const FIT_VU = W / VU.W, FIT_VC = H / VC.H;
+const K_VU = [[69.8, 836, 470, FIT_VU * 1.02], [74.9, 836, 470, FIT_VU * 1.06], [76.6, 862, 560, FIT_VU * 2.0]];
+const camVU = T => keyCam(K_VU, T);
+const M_VU_VC = { CA: [862, 498], CB: [431, 786], k: 1.72 };   // the unit's column onto the cut-open one
+let K_VC = null;   // built in init(): it starts where the unit's camera, mapped, ends
+const camVC = T => T < 76.6 ? camMap(camVU(T), M_VU_VC) : keyCam(K_VC, T);
+
+// ---------- scene 10: the products; scene 11: the whole chain ----------
 const FIT_PR = W / PR.W, FIT_OV = W / OV.W;
-const K_PR = [[70.2, 836, 470, FIT_PR * 1.035], [79.4, 836, 470, FIT_PR * 1.0]];
+const K_PR = [[85.6, 887, 887 - 540 / (FIT_PR * 1.035), FIT_PR * 1.035], [94.8, 887, 887 - 540 / FIT_PR, FIT_PR]];   // the picture's bottom on the frame's
 const camPr = T => keyCam(K_PR, T);
-const K_OV = [[78.6, 660, 560, FIT_OV * 1.32], [79.6, 660, 560, FIT_OV * 1.32], [83.4, 836, 470, FIT_OV], [90, 836, 470, FIT_OV]];
+const S_ATM = W / 1672;   // the first part (the overview picture's own width) fills the frame
+const K_OV = [[94.0, 660, 560, S_ATM * 1.32], [95.0, 660, 560, S_ATM * 1.32], [98.6, 836, 470, S_ATM], [99.8, 836, 470, S_ATM],
+  [101.8, OVW.VX + 830 * OVW.S, 470, S_ATM * 1.12], [103.6, OVW.VX + 830 * OVW.S, 470, S_ATM * 1.12], [105.4, OV.W / 2, 430, FIT_OV], [109, OV.W / 2, 430, FIT_OV]];
 const camOv = T => keyCam(K_OV, T);
 
 // ---------- captions ----------
@@ -72,7 +83,7 @@ function tag(c, a, sx, sy, name, sub, col) {
 // the colour key used all through the film: the fractions, light to heavy
 function legend(c, a, y = 1004) {
   if (a <= 0) return;
-  const keys = ['gas', 'gasoline', 'kerosene', 'diesel', 'heavy', 'residue'];
+  const keys = ['gas', 'gasoline', 'kerosene', 'diesel', 'lube', 'fuel', 'residue'];
   c.save(); c.globalAlpha = a; c.textBaseline = 'middle';
   const ws = keys.map(k => { c.font = font(23, 700); const w1 = c.measureText(FR[k].name).width; c.font = font(19, 600); return Math.max(w1, c.measureText(FR[k].c).width) + 34; });
   const gap = 26, tot = ws.reduce((s, w) => s + w, 0) + gap * (keys.length - 1) + 230, x0 = W / 2 - tot / 2, bh = 74;
@@ -132,17 +143,17 @@ function tempBar(c, a, cam) {
 // a product's label: its colour, its name, what it is used for (centred at sx, its bottom at sy)
 function prodLabel(c, a, sx, sy, f, lines) {
   if (a <= 0) return;
-  const F = FR[f];
-  c.save(); c.globalAlpha = a; c.font = font(28, 700); const w1 = c.measureText(F.name).width + 26;
-  c.font = font(21, 600); const w2 = Math.max(...lines.map(l => c.measureText(l).width));
-  const bw = Math.max(w1, w2) + 34, bh = 54 + lines.length * 27, bx = sx - bw / 2, by = sy - bh + (1 - a) * 8;
+  const F = FR[f], N = 25, L = 19, LH = 24;
+  c.save(); c.globalAlpha = a; c.font = font(N, 700); const w1 = c.measureText(F.name).width + 24;
+  c.font = font(L, 600); const w2 = Math.max(...lines.map(l => c.measureText(l).width));
+  const bw = Math.max(w1, w2) + 28, bh = 50 + lines.length * LH, bx = sx - bw / 2, by = sy - bh + (1 - a) * 8;
   c.fillStyle = 'rgba(12,12,14,.82)'; c.beginPath(); c.roundRect(bx, by, bw, bh, 16); c.fill();
   const x0 = sx - w1 / 2;
-  c.fillStyle = rgba(F.col, 1); c.beginPath(); c.arc(x0 + 7, by + 28, 7, 0, TAU); c.fill();
+  c.fillStyle = rgba(F.col, 1); c.beginPath(); c.arc(x0 + 7, by + 26, 7, 0, TAU); c.fill();
   c.strokeStyle = 'rgba(255,255,255,.45)'; c.lineWidth = 1.2; c.stroke();
-  c.fillStyle = '#fff'; c.textBaseline = 'middle'; c.textAlign = 'left'; c.font = font(28, 700); c.fillText(F.name, x0 + 26, by + 29);
-  c.font = font(21, 600); c.textAlign = 'center'; c.fillStyle = 'rgba(255,255,255,.8)';
-  lines.forEach((l, k) => c.fillText(l, sx, by + 62 + k * 27));
+  c.fillStyle = '#fff'; c.textBaseline = 'middle'; c.textAlign = 'left'; c.font = font(N, 700); c.fillText(F.name, x0 + 24, by + 27);
+  c.font = font(L, 600); c.textAlign = 'center'; c.fillStyle = 'rgba(255,255,255,.8)';
+  lines.forEach((l, k) => c.fillText(l, sx, by + 57 + k * LH));
   c.restore();
 }
 // a fraction's tag on its pipe in the overview: colour, name, boiling range (centred at sx, its bottom at sy)
@@ -165,7 +176,7 @@ function captions(c, T) {
     title(c, T, 12.7, 14.3, 'The bigger the molecule, the higher it boils', W / 2, 92, 42);
     const I = { cx: W / 2, cy: H / 2, s: 1, r: 0 };
     const [px, py, ps] = molAt(0, T, 1); caption(c, T, 11.1, 13.7, 'Propane, C3H8 · gas', I, px, py - ps * 1.6, -40, -130);
-    const [qx, qy, qs] = molAt(1, T, ML_END); caption(c, T, 11.4, 13.7, 'C35H72 · residue', I, qx, qy + qs * 1.2, 40, 110);
+    const [qx, qy, qs] = molAt(1, T, ML_END); caption(c, T, 11.4, 13.7, 'C35H72 · lubricating oil', I, qx, qy + qs * 1.2, 40, 110);
     legend(c, win(T, 11.0, 14.0, .5));
   }
   if (T < 8) {
@@ -217,28 +228,59 @@ function captions(c, T) {
   }
   if (T > 61.5 && T < 71) {
     const cc = camCol(T), lx = 1190;
-    title(c, T, 62.6, 70.4, 'Each fraction', 330, 470, 44);
-    title(c, T, 62.7, 70.4, 'leaves at its own height', 330, 526, 44);
-    tempBar(c, smooth((T - 62.8) / 1.2) * (1 - smooth((T - 70) / .4)), cc);
-    const rows = [['gas', 822, 46], ['gasoline', 728, 422], ['kerosene', 728, 617], ['diesel', 728, 812], ['heavy', 728, 1013], ['residue', 690, 1560]];
-    rows.forEach(([f, x, y], i) => { const [sx, sy] = toScreen(cc, x, y); stackLabel(c, win(T, 63.2 + i * .45, 70.4, .4), sx, sy, lx, f, Math.max(sy, 92)); });
+    title(c, T, 62.6, 69.8, 'Each fraction', 330, 470, 44);
+    title(c, T, 62.7, 69.8, 'leaves at its own height', 330, 526, 44);
+    tempBar(c, smooth((T - 62.8) / 1.2) * (1 - smooth((T - 69.4) / .4)), cc);
+    const rows = [['gas', 822, 46], ['gasoline', 728, 422], ['kerosene', 728, 617], ['diesel', 728, 812], ['atres', 690, 1560]];
+    rows.forEach(([f, x, y], i) => { const [sx, sy] = toScreen(cc, x, y); stackLabel(c, win(T, 63.2 + i * .45, 69.8, .4), sx, sy, lx, f, Math.max(sy, 92)); });
+    caption(c, T, 66.0, 69.8, 'Still holds heavy oils: on to a vacuum column', cc, 640, 1520, 420, -110, 26);
   }
-  if (T > 70.5 && T < 79.5) {
+  if (T > 69.8 && T < 76.8) {
+    const cu = camVU(T);
+    title(c, T, 70.8, 73.1, 'The heavy oils would break down', 430, 70, 40);
+    title(c, T, 70.9, 73.1, 'before they boil at normal pressure', 430, 122, 40);
+    title(c, T, 73.3, 75.3, 'So: a second furnace,', 430, 70, 40);
+    title(c, T, 73.4, 75.3, 'and a column under vacuum', 430, 122, 40);
+    caption(c, T, 71.4, 75.9, 'Furnace, ~400 °C', cu, 370, 700, -40, 250);
+    caption(c, T, 72.2, 75.9, 'Vacuum column', cu, 860, 420, -40, 420);
+    caption(c, T, 72.9, 75.9, 'Steam ejectors pull the vacuum', cu, 1130, 90, 60, 190);
+  }
+  if (T > 76.6 && T < 86.6) {
+    const cv = camVC(T);
+    title(c, T, 77.0, 80.4, 'At low pressure,', 420, 200, 44);
+    title(c, T, 77.1, 80.4, 'oil boils at a lower temperature', 420, 256, 44);
+    caption(c, T, 77.4, 80.2, 'In at ~400 °C', cv, 170, 1213, -20, 170);
+    title(c, T, 80.6, 82.8, 'The vapour rises through the packing,', 420, 200, 40);
+    title(c, T, 80.7, 82.8, 'liquid sprayed on it runs down', 420, 252, 40);
+    caption(c, T, 80.9, 82.8, 'Heavier parts condense', cv, 437, 800, -380, 150, 28);
+    caption(c, T, 81.4, 82.8, 'Collected on a tray, drawn off', cv, 560, 620, 330, -90, 28);
+    title(c, T, 83.0, 86.0, 'Heavy oils at the side,', 330, 470, 44);
+    title(c, T, 83.1, 86.0, 'the residue at the bottom', 330, 526, 44);
+    caption(c, T, 83.2, 86.0, 'Steam ejectors keep the vacuum', cv, 700, 117, 330, 60, 26);
+    const rows = [['lube', 760, 624], ['fuel', 770, 893], ['residue', 660, 1338]];
+    rows.forEach(([f, x, y], i) => { const [sx, sy] = toScreen(cv, x, y); stackLabel(c, win(T, 83.3 + i * .45, 86.0, .4), sx, sy, 1200, f); });
+    title(c, T, 84.6, 86.0, 'Boiling ranges at normal pressure', 1500, 1010, 24, 600);
+  }
+  if (T > 85.9 && T < 94.9) {
     const cp = camPr(T);
-    title(c, T, 71.0, 78.7, 'What each fraction is used for', W / 2, 92, 44);
-    const USES = [['Cooking and heating', '(bottled LPG)'], ['Fuel for cars'], ['Jet fuel'], ['Trucks, trains,', 'ships'],
-      ['Cracked into more', 'gasoline and diesel'], ['Asphalt for roads,', 'fuel oil, lubricants']];
-    PR.IT.forEach(([f, cx], i) => { const [sx, sy] = toScreen(cp, cx, PR.TOP[i] - 26); prodLabel(c, win(T, PR_T0 + i * PR_DT, 78.7, .4), sx, sy, f, USES[i]); });
+    title(c, T, 86.4, 94.1, 'What each fraction is used for', W / 2, 92, 44);
+    const USES = [['Cooking, heating', '(bottled LPG)'], ['Gasoline for cars,', 'chemicals'], ['Jet fuel'], ['Diesel fuel', '(trucks, trains)'],
+      ['Motor oils,', 'lubricants'], ['Fuel for ships and', 'power stations;', 'paraffin wax'], ['Bitumen: asphalt', 'for roads, roofs']];
+    PR.IT.forEach(([f, cx], i) => { const [sx, sy] = toScreen(cp, cx, PR.TOP[i] - 26); prodLabel(c, win(T, PR_T0 + i * PR_DT, 94.1, .4), sx, sy, f, USES[i]); });
   }
-  if (T > 79 && T < 90) {
-    const co = camOv(T);
-    caption(c, T, 79.9, 85.0, 'Oil well', co, 229, 565, -150, -150);
-    caption(c, T, 80.4, 85.0, 'Crude oil tank', co, 455, 600, -90, -130);
-    caption(c, T, 80.9, 85.0, 'Furnace, ~370 °C', co, 735, 690, -250, -300);
-    caption(c, T, 81.5, 85.0, 'Distillation column', co, 1036, 330, -550, -149);
-    OV.DRAWS.forEach(([f, y], i) => { const [sx, sy] = toScreen(co, 1300, y - 12); ovTag(c, win(T, 82.6 + i * .3, 89.4, .4), sx, sy, f); });
-    title(c, T, 85.4, 89.6, 'Crude oil, separated by boiling point', 560, 150, 46);
-    title(c, T, 85.7, 89.6, 'gas · gasoline · kerosene · diesel · heavy gas oil · residue', 560, 206, 26, 600);
+  if (T > 94.3) {
+    const co = camOv(T), V = (x, y) => [OVW.VX + x * OVW.S, OVW.VY + y * OVW.S];
+    caption(c, T, 95.3, 99.6, 'Oil well', co, 229, 565, -150, -150);
+    caption(c, T, 95.8, 99.6, 'Crude oil tank', co, 455, 600, -90, -130);
+    caption(c, T, 96.3, 99.6, 'Furnace, ~370 °C', co, 735, 690, -250, -300);
+    caption(c, T, 96.9, 99.6, 'Distillation column', co, 1036, 330, -550, -149);
+    OV.DRAWS.forEach(([f, y], i) => { const [sx, sy] = toScreen(co, 1300, y - 12); ovTag(c, win(T, 97.8 + i * .3, 108.2, .4), sx, sy, f); });
+    { const [sx, sy] = toScreen(co, 1520, 770); ovTag(c, win(T, 99.2, 103.4, .4), sx, sy, 'atres'); }
+    caption(c, T, 101.3, 103.4, 'Furnace, ~400 °C', co, ...V(300, 640), -330, -170);
+    caption(c, T, 101.8, 103.4, 'Vacuum column', co, ...V(860, 300), -60, -330);
+    VU.DRAWS.forEach(([f, y, x0, x1], i) => { const [sx, sy] = toScreen(co, ...V((x0 + x1) / 2, y - 18)); ovTag(c, win(T, 102.2 + i * .3, 108.2, .4), sx, sy, f); });
+    title(c, T, 104.6, 108.2, 'Crude oil, separated by boiling point', W / 2, 118, 46);
+    title(c, T, 104.9, 108.2, 'gas · naphtha · kerosene · gas oil · lubricating oil · fuel oil · residue', W / 2, 176, 26, 600);
   }
 }
 
@@ -252,9 +294,11 @@ const SCENES = [
   [drawFurnace, camFu, [44.4, 45.2], 51.2],
   [drawColumn, camCol, [50.4, 51.2], 57.4],
   [drawTray, camTry, [56.6, 57.4], 62.0],
-  [drawColumn, camCol, [61.2, 62.0], 71.0],
-  [drawProducts, camPr, [70.2, 71.0], 79.4],
-  [drawOverview, camOv, [78.6, 79.4], 99],
+  [drawColumn, camCol, [61.2, 62.0], 70.6],
+  [drawVacUnit, camVU, [69.8, 70.6], 76.6],
+  [drawVacCol, camVC, [75.8, 76.6], 86.4],
+  [drawProducts, camPr, [85.6, 86.4], 94.8],
+  [drawOverview, camOv, [94.0, 94.8], 999],
 ];
 function drawScene(g, j, T) { const [fn, camF] = SCENES[j]; fn(g, T, camF(T)); }
 function renderFrame(T) {
@@ -279,15 +323,19 @@ function renderFrame(T) {
 // ---------- set-up ----------
 async function init() {
   cv = document.getElementById('cv'); ctx = cv.getContext('2d'); ctx.imageSmoothingQuality = 'high';
-  await Promise.all([initPumpjack(), initMolecules(), initLab(), initRefinery(), initColumn(), initFinale(), ...[500, 600, 700].map(w => document.fonts.load(font(30, w), 'Aa'))]);
+  await Promise.all([initPumpjack(), initMolecules(), initLab(), initRefinery(), initColumn(), initVacuum(), initFinale(), ...[500, 600, 700].map(w => document.fonts.load(font(30, w), 'Aa'))]);
   [SCN, SCNX] = canvas(W, H); ML_END = molEnd(1, 1);
+  const c0 = camMap(camVU(76.6), M_VU_VC);
+  K_VC = [[76.6, c0.cx, c0.cy, c0.s], [78.4, 250, 1060, FIT_VC * 1.55], [79.6, 250, 1060, FIT_VC * 1.55], [81.0, 260, 700, FIT_VC * 1.45],
+    [82.4, 260, 700, FIT_VC * 1.45], [83.6, 512, 768, FIT_VC], [87, 512, 768, FIT_VC]];
   for (let i = 0; i < 4; i++) { const [g, gx] = canvas(480, 270), im = gx.createImageData(480, 270), Rn = rng(90 + i); for (let p = 0; p < im.data.length; p += 4) { const v = Rn() * 255; im.data[p] = im.data[p + 1] = im.data[p + 2] = v; im.data[p + 3] = 255; } gx.putImageData(im, 0, 0); grain.push(g); }
   window.READY = true;
   // timings for the sound (audio.py): the pumpjacks' stroke reversals, the lab, the cuts and the camera moves
   const rev = (st, t0, t1) => { const out = []; let p = st(t0).al, dp = 0; for (let T = t0 + .01; T < t1; T += .01) { const a = st(T).al, d = a - p; if (dp && Math.sign(d) !== Math.sign(dp)) out.push([+T.toFixed(2), dp > 0 ? 'bottom' : 'top']); if (d) dp = d; p = a; } return out; };
-  const timing = { pj: rev(pjState, 0, 8.5), ov: rev(ovState, 78, TOTAL), stages: LSTAGE, cut: CUT, swap: LT.swap, burner: [LT.on, LT.off],
-    prod: [PR_T0, PR_DT], stack: [63.2, .45], tags: [82.6, .3] };
+  const timing = { pj: rev(pjState, 0, 8.5), ov: rev(ovState, 93, TOTAL), stages: LSTAGE, cut: CUT, swap: LT.swap, burner: [LT.on, LT.off],
+    prod: [PR_T0, PR_DT], stack: [63.2, .45], tags: [97.8, .3], vtags: [102.2, .3], vstack: [83.3, .45] };
   const cuts = SCENES.filter(s => s[2][0] > 0).map(s => s[2]);
-  const moves = [[9.4, 10.7], [13.6, 14.6], [16.9, 18.6], [46.6, 48.0], [49.4, 51.2], [53.8, 56.2], [79.6, 83.4]];
+  const moves = [[9.4, 10.7], [13.6, 14.6], [16.9, 18.6], [46.6, 48.0], [49.4, 51.2], [53.8, 56.2], [74.9, 76.6], [79.6, 81.0], [82.4, 83.6],
+    [95.0, 98.6], [99.8, 101.8], [103.6, 105.4]];
   return { total: TOTAL, scenes: [{ cues: [] }], timing, cuts, moves };
 }

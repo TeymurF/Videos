@@ -7,13 +7,15 @@
 // tip. The lightest part (gas) does not condense at all: it comes out of the tip as vapour. What will not boil by
 // ~350 C stays in the flask: the heavy residue.
 const LB = LAB, LB_W = LAB.W + LAB.EXT, LB_H = LAB.H;
-const FR = {   // the fractions (colours used all through the film)
-  gas: { name: 'Gas', c: 'C1–C4', t: 'below 40 °C', col: [143, 211, 255] },
-  gasoline: { name: 'Gasoline', c: 'C5–C10', t: '40–180 °C', col: [246, 238, 196] },
-  kerosene: { name: 'Kerosene', c: 'C10–C16', t: '180–270 °C', col: [244, 218, 128] },
-  diesel: { name: 'Diesel', c: 'C14–C20', t: '270–350 °C', col: [234, 172, 66] },
-  heavy: { name: 'Heavy gas oil', c: 'C20–C30', t: '350–400 °C', col: [196, 110, 44] },
-  residue: { name: 'Residue', c: 'C30+', t: 'above 400 °C', col: [70, 52, 46] },
+const FR = {   // the fractions (colours used all through the film); boiling ranges at normal pressure
+  gas: { name: 'Gas', c: 'C1–C4', t: 'below 30 °C', col: [143, 211, 255] },
+  gasoline: { name: 'Naphtha', c: 'C5–C10', t: '30–180 °C', col: [246, 238, 196] },
+  kerosene: { name: 'Kerosene', c: 'C10–C14', t: '180–260 °C', col: [244, 218, 128] },
+  diesel: { name: 'Gas oil', c: 'C14–C20', t: '260–350 °C', col: [234, 172, 66] },
+  lube: { name: 'Lubricating oil', c: 'C20–C35', t: '350–500 °C', col: [214, 124, 48] },
+  fuel: { name: 'Fuel oil', c: 'C35–C50', t: '500–580 °C', col: [140, 72, 40] },
+  residue: { name: 'Residue', c: 'C50+', t: 'above 580 °C', col: [70, 52, 46] },
+  atres: { name: 'Residue', c: 'C20+', t: 'above 350 °C', col: [96, 62, 44] },   // what the first column leaves
 };
 const rgba = (c, a) => `rgba(${c[0] | 0},${c[1] | 0},${c[2] | 0},${a})`;
 
@@ -22,7 +24,7 @@ const rgba = (c, a) => `rgba(${c[0] | 0},${c[1] | 0},${c[2] | 0},${a})`;
 // earlier by LAG s (its colour and amount at length s are those that will reach the tip (L - s) / L * LAG later).
 const LT = { on: 16.0, off: 32.6, swap: .9, LAG: 1.6 };
 // stages at the tip: [fraction, start, end, temperature at start, at end]
-const LSTAGE = [['gas', 18.4, 20.0, 30, 40], ['gasoline', 20.2, 24.4, 40, 180], ['kerosene', 25.3, 28.9, 180, 270], ['diesel', 29.8, 33.4, 270, 350]];
+const LSTAGE = [['gas', 18.4, 20.0, 24, 30], ['gasoline', 20.2, 24.4, 30, 180], ['kerosene', 25.3, 28.9, 180, 260], ['diesel', 29.8, 33.4, 260, 350]];
 const CUT = [24.4, 28.9, 33.4];                   // the receiver is taken away here
 function labTemp(T) {   // the vapour temperature at the thermometer, C (what is arriving now)
   const st = LSTAGE;
@@ -35,7 +37,7 @@ function labTemp(T) {   // the vapour temperature at the thermometer, C (what is
   return 350 - 45 * smooth((T - st[3][2]) / 5);   // the burner is off: it cools
 }
 // the fraction (and its colour) of what boils at t C; blended over +-8 C at each cut
-const CUTS_C = [[40, 'gas', 'gasoline'], [180, 'gasoline', 'kerosene'], [270, 'kerosene', 'diesel']];
+const CUTS_C = [[30, 'gas', 'gasoline'], [180, 'gasoline', 'kerosene'], [260, 'kerosene', 'diesel']];
 function colAtTemp(t) {
   let c = FR.gas.col;
   for (const [tc, f0, f1] of CUTS_C) { if (t > tc - 8) { const k = smooth((t - tc + 8) / 16); c = FR[f0].col.map((v, i) => lerp(v, FR[f1].col[i], k)); } }

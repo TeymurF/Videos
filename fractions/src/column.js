@@ -1,28 +1,28 @@
-// Scene 6: the distillation column (src/assets/column.webp, one side nozzle taken off by tools/prep_column.py).
+// Scene 6: the distillation column (src/assets/column.webp, two side nozzles taken off by tools/prep_column.py).
 // The hot crude comes in near the bottom (left nozzle). Its vapour rises through the trays (13 bubble-cap trays);
 // on each tray it bubbles through liquid, the heavier part of it condenses there, and the liquid runs across the tray,
 // over the weir and down the downcomer (alternately at the right and at the left) to the tray below. The column is
 // hottest at the bottom (~370 C) and coolest at the top (~100 C), so each fraction gathers at its own height and is
-// drawn off there: gasoline, kerosene, diesel, heavy gas oil at the side nozzles; gas leaves at the top (through the
-// condenser); the residue at the bottom.
+// drawn off there: naphtha, kerosene, gas oil at the side nozzles; gas leaves at the top (through the condenser); the
+// residue at the bottom (it goes on to the vacuum column, vacuum.js).
 // Scene 7: one tray close up (src/assets/tray.webp).
 const COL = {
   W: 941, H: 1672, PADL: 1300, PADR: 1300,   // the plate is widened by PADL / PADR (tools/prep_column.py)
   TR: [293, 385, 478, 570, 663, 757, 850, 945, 1040, 1133, 1228, 1321, 1415],   // tray decks (front edge)
   XL: 337, XR: 553,                       // the inner walls
   CAPS: [[373, 410, 445, 480, 517], [368, 405, 440, 475, 510]],   // caps on trays draining right / left
-  DRAW: [['gasoline', 422], ['kerosene', 617], ['diesel', 812], ['heavy', 1013]],   // side nozzles (right)
+  DRAW: [['gasoline', 422], ['kerosene', 617], ['diesel', 812]],   // side nozzles (right)
   FEED: 1370, BOT: 1500,
 };
 // the column's temperature at height y (C): hottest at the bottom; the draw-offs sit where their fraction condenses
-const COL_TY = [[150, 100], [422, 140], [617, 215], [812, 290], [1013, 345], [1370, 370], [1480, 372]];
+const COL_TY = [[150, 100], [422, 140], [617, 215], [812, 295], [1100, 345], [1370, 370], [1480, 372]];
 function colTemp(y) {
   const A = COL_TY; if (y <= A[0][0]) return A[0][1];
   for (let i = 1; i < A.length; i++) if (y <= A[i][0]) return lerp(A[i - 1][1], A[i][1], (y - A[i - 1][0]) / (A[i][0] - A[i - 1][0]));
   return A[A.length - 1][1];
 }
 // what condenses (as liquid) at t C, as a colour, blended across the cuts
-const CUTS2 = [[180, 'gasoline', 'kerosene'], [270, 'kerosene', 'diesel'], [340, 'diesel', 'heavy'], [368, 'heavy', 'residue']];
+const CUTS2 = [[180, 'gasoline', 'kerosene'], [260, 'kerosene', 'diesel'], [352, 'diesel', 'atres']];
 function liqCol(t) {
   let c = FR.gasoline.col;
   for (const [tc, f0, f1] of CUTS2) if (t > tc - 12) { const k = smooth((t - tc + 12) / 24); c = FR[f0].col.map((v, i) => lerp(v, FR[f1].col[i], k)); }
@@ -114,7 +114,7 @@ function drawColumn(g, T, cam, opt = {}) {
   flowGlowC(g, [[776, 190], [776, 230], [766, 236], [585, 236]], T, 50, 9, 6, FR.gasoline.col, .4, 26);
   const dr = opt.draw ?? 1;
   C.DRAW.forEach(([f, y], i) => flowGlowC(g, [[575, y], [1900, y]], T + i * .3, 45, 14, 8, FR[f].col, .5 * dr * (opt.hi ? opt.hi(f) : 1), 22));
-  flowGlowC(g, [[575, C.BOT], [680, C.BOT], [690, 1506], [695, 1520], [695, 1600]], T, 35, 12, 9, [150, 90, 60], .5 * dr * (opt.hi ? opt.hi('residue') : 1), 30);
+  flowGlowC(g, [[575, C.BOT], [680, C.BOT], [690, 1506], [695, 1520], [695, 1600]], T, 35, 12, 9, [150, 90, 60], .5 * dr * (opt.hi ? opt.hi('atres') : 1), 30);
   // gas: out of the condenser's vent, as a faint blue haze
   for (let j = 0; j < 12; j++) {
     const per = 1.6 + R1(), u = (T / per + R1()) % 1, x = 822 + (R1() - .5) * 10 + 14 * u, y = 46 - 70 * u, r = 4 + 12 * u;

@@ -1,4 +1,4 @@
-// Scene 9: the products (src/assets/products.webp): the six fractions side by side, each lit in turn as its use is
+// Scene 10: the products (src/assets/products7.webp): the seven fractions side by side, each lit in turn as its use is
 // named. Scene 10: the whole chain at once (src/assets/overview.webp, made ready by tools/prep_overview.py): the
 // pumpjack works, the crude runs to the tank and the furnace, the flames move, the oil heats up in the coil, the
 // vapour rises in the column and each fraction runs off to its own tank.
@@ -6,13 +6,15 @@
 // ---------- the products ----------
 // each: fraction, centre x, its body (x0, y0, x1, y1) for the glint, the colour its light on the floor takes
 const PR = {
-  W: 1672, H: 941,
-  IT: [['gas', 175, [48, 330, 304, 712], [90, 160, 255]], ['gasoline', 450, [342, 395, 559, 718], [235, 235, 220]],
-       ['kerosene', 709, [600, 395, 818, 718], [245, 226, 140]], ['diesel', 967, [858, 395, 1077, 718], [246, 190, 70]],
-       ['heavy', 1226, [1117, 395, 1336, 718], [232, 120, 50]], ['residue', 1501, [1380, 400, 1624, 716], [170, 150, 140]]],
-  TOP: [276, 276, 276, 276, 276, 378],
+  W: 1774, H: 887,
+  IT: [['gas', 185, [62, 250, 310, 670], [90, 160, 255]], ['gasoline', 443, [342, 345, 543, 668], [235, 235, 220]],
+       ['kerosene', 672, [573, 345, 771, 668], [245, 235, 170]], ['diesel', 900, [801, 345, 999, 668], [246, 200, 70]],
+       ['lube', 1128, [1029, 345, 1227, 668], [240, 140, 50]], ['fuel', 1357, [1258, 345, 1456, 668], [190, 86, 44]],
+       ['residue', 1608, [1490, 350, 1728, 668], [170, 150, 140]]],
+  TOP: [244, 247, 247, 247, 247, 247, 346],
+  FLOOR: 676,
 };
-const PR_T0 = 71.6, PR_DT = .6;   // when the first item is lit; the step
+const PR_T0 = 87.0, PR_DT = .55;   // when the first item is lit; the step
 
 function drawProducts(g, T, cam) {
   g.setTransform(1, 0, 0, 1, 0, 0); g.globalAlpha = 1; g.globalCompositeOperation = 'source-over';
@@ -21,8 +23,8 @@ function drawProducts(g, T, cam) {
     const tl = PR_T0 + i * PR_DT, dt = T - tl;
     if (dt < 0) return;
     // its light on the floor: comes up as it is named, then stays, softer
-    const e = smooth(dt / .5) * (.5 + .5 * Math.exp(-dt * 1.4)) * (1 - smooth((T - 78.6) / .8) * .5);
-    g.save(); g.globalCompositeOperation = 'lighter'; g.translate(cx, 724); g.scale(1, .2);
+    const e = smooth(dt / .5) * (.5 + .5 * Math.exp(-dt * 1.4)) * (1 - smooth((T - 94.0) / .8) * .5);
+    g.save(); g.globalCompositeOperation = 'lighter'; g.translate(cx, PR.FLOOR); g.scale(1, .2);
     const gr = g.createRadialGradient(0, 0, 0, 0, 0, 170);
     gr.addColorStop(0, rgba(lc, .3 * e)); gr.addColorStop(1, rgba(lc, 0));
     g.fillStyle = gr; g.fillRect(-170, -170, 340, 340); g.restore();
@@ -43,7 +45,7 @@ function drawProducts(g, T, cam) {
 
 // ---------- the overview ----------
 const OV = {
-  W: 1672, H: 941,
+  W: OVW.W, H: OVW.H,   // the overview with the vacuum unit set to its right (tools/prep_ovwide.py)
   // the crude: wellhead -> tank; tank -> furnace (picture px, along the pipes' axes)
   WELL: [[270, 805], [306, 805], [315, 802], [319, 796], [320, 786], [320, 775], [322, 768], [328, 764], [336, 762], [383, 762]],
   FEED: [[552, 777], [590, 777], [598, 774], [602, 768], [603, 758], [603, 740], [605, 731], [611, 725], [620, 723], [668, 723]],
@@ -55,8 +57,9 @@ const OV = {
   OVH: [[1075, 80], [1075, 45], [1078, 38], [1086, 35], [1238, 35], [1245, 38], [1248, 45], [1248, 58]],
   REFLUX: [[1340, 120], [1340, 158], [1336, 164], [1328, 165], [1136, 165], [1130, 168], [1127, 176], [1127, 215]],
   COLX: [1036, 1140], COLY: [130, 792],
-  DRAWS: [['gas', 237.5], ['gasoline', 347.5], ['kerosene', 457.5], ['diesel', 565], ['heavy', 670], ['residue', 782.5]],
+  DRAWS: [['gas', 237.5], ['gasoline', 347.5], ['kerosene', 457.5], ['diesel', 565]],
   DRAW_X: [1152, 1475],
+  RES: [[1152, 782.5], [OVW.VX + 172 * OVW.S, 782.5]],   // the residue: on to the vacuum unit's furnace
 };
 // the coil as one path: along a run, a U-bend (half circle) at the end, the next run back
 function coilPath() {
@@ -133,7 +136,7 @@ function ovPumpjack(g, T) {
 
 function drawOverview(g, T, cam) {
   g.setTransform(1, 0, 0, 1, 0, 0); g.globalAlpha = 1; g.globalCompositeOperation = 'source-over';
-  setCam(g, cam); drawExt(g, A.ov_plate, OV.W, OV.H);
+  setCam(g, cam); drawExt(g, A.ov_wide, OV.W, OV.H);
   const K = OVG.K, R1 = rng(77);
   // the furnace: flames redrawn through a warp that is still at each box's edges (as in scene 5)
   const [Y0, Y1] = OV.FL_Y, HH = Y1 - Y0, X0 = OV.FL_X0, [fc, fg] = OVFL;
@@ -144,8 +147,8 @@ function drawOverview(g, T, cam) {
       const y = Y0 + r / K, hh = (Y1 - y) / HH, env = Math.sin(PI * hh);
       const dx = env * (1.6 * Math.sin(T * 7.3 + y * .22 + ph) + .8 * Math.sin(T * 13.1 - y * .46 + ph * 1.7));
       const sy = clamp(y + env * 2.2 * Math.sin(T * 5.7 + ph * .9) + env * 1 * Math.sin(T * 11.9 + ph), Y0, Y1 - .5);
-      fg.drawImage(A.ov_plate, (cx - X0) * K, sy * K, X0 * K, 1, 0, r, (X0 + dx) * K, 1);
-      fg.drawImage(A.ov_plate, cx * K, sy * K, X0 * K, 1, (X0 + dx) * K, r, (X0 - dx) * K, 1);
+      fg.drawImage(A.ov_wide, (cx - X0) * K, sy * K, X0 * K, 1, 0, r, (X0 + dx) * K, 1);
+      fg.drawImage(A.ov_wide, cx * K, sy * K, X0 * K, 1, (X0 + dx) * K, r, (X0 - dx) * K, 1);
     }
     g.drawImage(fc, 0, 0, 2 * X0 * K, HH * K, cx - X0, Y0, 2 * X0, HH);
   });
@@ -159,7 +162,8 @@ function drawOverview(g, T, cam) {
   g.restore();
   // the pipes in their contents' colours: crude to the tank and the furnace; the fractions to their tanks; reflux
   tintPipe(g, OV.WELL, 11, CRUDE, .8); tintPipe(g, OV.FEED, 13, CRUDE, .8);
-  OV.DRAWS.forEach(([f, y]) => tintPipe(g, [[OV.DRAW_X[0] + 6, y], [OV.DRAW_X[1] - 4, y]], 12, f === 'residue' ? [110, 70, 50] : FR[f].col, .8));
+  OV.DRAWS.forEach(([f, y]) => tintPipe(g, [[OV.DRAW_X[0] + 6, y], [OV.DRAW_X[1] - 4, y]], 12, FR[f].col, .8));
+  tintPipe(g, [[OV.RES[0][0] + 6, OV.RES[0][1]], OV.RES[1]], 12, [110, 70, 50], .8);
   tintPipe(g, OV.REFLUX, 8, FR.gasoline.col, .7);
   g.save(); g.globalCompositeOperation = 'lighter';
   // the flows: crude (dark, cool) to the tank and the furnace; heating up in the coil; hot, to the column
@@ -178,8 +182,8 @@ function drawOverview(g, T, cam) {
   flowGlowC(g, OV.OVH, T, 40, 12, 7, COLV, .45, 18);
   flowGlowC(g, OV.REFLUX, T, 30, 9, 5, FR.gasoline.col, .42, 16);
   // each fraction to its tank, in its colour
-  OV.DRAWS.forEach(([f, y], i) => flowGlowC(g, [[OV.DRAW_X[0], y], [OV.DRAW_X[1], y]], T + i * .23, 34, 13, 7,
-    f === 'residue' ? [170, 104, 76] : FR[f].col, f === 'residue' ? .6 : .5, 18));
+  OV.DRAWS.forEach(([f, y], i) => flowGlowC(g, [[OV.DRAW_X[0], y], [OV.DRAW_X[1], y]], T + i * .23, 34, 13, 7, FR[f].col, .5, 18));
+  flowGlowC(g, OV.RES, T, 34, 13, 7, [170, 104, 76], .6, 18);
   g.restore();
   // the furnace's stack: flue gas, thin, rising and leaning a little
   for (let i = 0; i < 16; i++) {
@@ -190,11 +194,13 @@ function drawOverview(g, T, cam) {
     g.fillStyle = gr; g.fillRect(x - r, y - r, 2 * r, 2 * r);
   }
   ovPumpjack(g, T);
+  // the vacuum unit, where it stands in this picture
+  g.save(); g.translate(OVW.VX, OVW.VY); g.scale(OVW.S, OVW.S); vuLife(g, T, A.vac_unit, { tint: [140] }); g.restore();
   g.setTransform(1, 0, 0, 1, 0, 0);
 }
 
 async function initFinale() {
-  await Promise.all([load('products', 'assets/products.webp'), load('ov_plate', 'assets/ov_plate.png'), load('ov_beam', 'assets/ov_beam.png'),
+  await Promise.all([load('products', 'assets/products7.webp'), load('ov_wide', 'assets/ov_wide.png'), load('ov_beam', 'assets/ov_beam.png'),
     load('ov_crank', 'assets/ov_crank.png'), load('ov_fence', 'assets/ov_fence.png')]);
   OV_COIL = coilPath().concat([[850, 719]]).slice(0, -1);
   OVFL = canvas(Math.ceil(2 * OV.FL_X0 * OVG.K) + 2, (OV.FL_Y[1] - OV.FL_Y[0]) * OVG.K);
