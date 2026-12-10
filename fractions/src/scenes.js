@@ -2,7 +2,7 @@
 // step: gas, gasoline, kerosene, diesel come off in turn, the residue stays) -> the refinery does the same without
 // stopping: the furnace, the column (sorted by height), the products. Short English captions, no voice.
 // Deterministic: renderFrame(T) draws any moment.
-const TOTAL = 42;
+const TOTAL = 69;
 let ctx, cv, grain = [], SCN = null, SCNX = null;
 
 // ---------- scene 1: the pumpjack ----------
@@ -21,6 +21,22 @@ let ML_END = 0;   // the long molecule's end carbon the label points at
 const M_FL_LAB = { CA: FL.C, CB: LAB.FL_C, k: LAB.FL_R / FL.R };
 const K_LAB = [[14.6, LAB.FL_C[0], LAB.FL_C[1], FIT_FL * 1.1 * FL.R / LAB.FL_R], [15.8, 590, 420, 1.9], [17.0, 590, 420, 1.9], [18.6, 1060, 470, 1.05], [40.5, 1072, 470, 1.05]];
 const camLab = T => T < 14.6 ? camMap(camFl(T), M_FL_LAB) : keyCam(K_LAB, T);
+
+// ---------- scene 4: the refinery; scene 5: the furnace ----------
+const FIT_RF = W / RF.W, FIT_FU = W / FURN.W;
+const K_RF = [[40.4, 836, 470, FIT_RF * 1.04], [45.2, 880, 420, FIT_RF * 1.3]];
+const camRf = T => keyCam(K_RF, T);
+const K_FU = [[44.4, 836, 470, FIT_FU * 1.02], [45.6, 836, 470, FIT_FU * 1.02], [47.4, 830, 560, FIT_FU * 1.55], [49.2, 900, 600, FIT_FU * 1.6], [51.2, 1300, 707, FIT_FU * 2.3]];
+const camFu = T => keyCam(K_FU, T);
+
+// ---------- scene 6: the column; scene 7: a tray ----------
+const FIT_COLV = H / COL.H, FIT_TR = W / TRY.W;
+const M_FU_COL = { CA: [1300, 707], CB: [175, COL.FEED], k: 40 / 45 };
+const K_COL = [[51.2, 175, COL.FEED, FIT_FU * 2.3 / (40 / 45)], [52.8, 420, 1318, 1.5], [53.8, 420, 1318, 1.5], [56.2, 445, 520, 1.15], [57.4, 445, 650, 2.5]];
+const K_COL2 = [[61.2, 470, 836, FIT_COLV * 1.25], [62.6, 470, 836, FIT_COLV], [70, 470, 836, FIT_COLV]];
+const camCol = T => T < 51.2 ? camMap(camFu(T), M_FU_COL) : T < 59 ? keyCam(K_COL, T) : keyCam(K_COL2, T);
+const K_TRY = [[56.6, 836, 470, FIT_TR * .96], [61.8, 836, 480, FIT_TR * 1.12]];
+const camTry = T => keyCam(K_TRY, T);
 
 // ---------- captions ----------
 // the lab's thermometer reading: a pill with the number, its line to the top of the red column
@@ -68,6 +84,44 @@ function legend(c, a, y = 1004) {
   c.font = font(19, 600); c.fillText('boiling point', x, yy + 16);
   c.restore();
 }
+// the column's temperature at the height in the middle of the screen, on a pill at the left, pointing at the wall
+function colReadout(c, T, cam, a) {
+  if (a <= 0) return;
+  const y = cam.cy, t = colTemp(y), [sx, sy] = toScreen(cam, COL.XL - 40, y), bx = sx - 330;
+  c.save(); c.globalAlpha = a;
+  c.strokeStyle = 'rgba(255,183,3,.95)'; c.lineWidth = 2; c.beginPath(); c.moveTo(bx + 200, sy); c.lineTo(sx, sy); c.stroke();
+  c.fillStyle = '#ffb703'; c.beginPath(); c.arc(sx, sy, 5, 0, TAU); c.fill();
+  c.fillStyle = 'rgba(12,12,14,.82)'; c.beginPath(); c.roundRect(bx, sy - 30, 200, 60, 30); c.fill();
+  c.fillStyle = '#fff'; c.font = font(36, 700); c.textBaseline = 'middle'; c.textAlign = 'center'; c.fillText(`~${Math.round(t / 5) * 5} °C`, bx + 100, sy + 2);
+  c.restore();
+}
+// one line of the column's stack: a dot at the nozzle, a line out to a pill with the fraction, its carbons and its range
+function stackLabel(c, a, sx, sy, lx, f, ly = sy) {
+  if (a <= 0) return;
+  const F = FR[f];
+  c.save(); c.globalAlpha = a;
+  c.strokeStyle = rgba(F.col, .95); c.lineWidth = 2; c.beginPath(); c.moveTo(sx, sy); c.lineTo(lerp(sx, lx, a), lerp(sy, ly, a)); c.stroke();
+  c.fillStyle = rgba(F.col, 1); c.strokeStyle = 'rgba(0,0,0,.6)'; c.beginPath(); c.arc(sx, sy, 5.5, 0, TAU); c.stroke(); c.fill();
+  c.font = font(28, 700); const w1 = c.measureText(F.name).width; c.font = font(22, 600); const sub = `${F.c} · ${F.t}`, w2 = c.measureText(sub).width;
+  const bw = w1 + w2 + 74, bh = 50, bx = lx + (1 - a) * 12;
+  c.fillStyle = 'rgba(12,12,14,.84)'; c.beginPath(); c.roundRect(bx, ly - bh / 2, bw, bh, bh / 2); c.fill();
+  c.fillStyle = rgba(F.col, 1); c.beginPath(); c.arc(bx + 24, ly, 8, 0, TAU); c.fill();
+  c.fillStyle = '#fff'; c.textBaseline = 'middle'; c.font = font(28, 700); c.fillText(F.name, bx + 42, ly + 1);
+  c.fillStyle = 'rgba(255,255,255,.7)'; c.font = font(22, 600); c.fillText(sub, bx + 54 + w1, ly + 2);
+  c.restore();
+}
+// the temperature down the column: a bar, red (hot) at the bottom to blue (cooler) at the top
+function tempBar(c, a, cam) {
+  if (a <= 0) return;
+  const [x, y0] = toScreen(cam, 90, 1326), [, y1] = toScreen(cam, 90, COL.TR[0]);   // ends just above the feed pipe
+  c.save(); c.globalAlpha = a;
+  const gr = c.createLinearGradient(0, y0, 0, y1); gr.addColorStop(0, '#e8432c'); gr.addColorStop(.5, '#f0a030'); gr.addColorStop(1, '#4aa8e8');
+  c.fillStyle = gr; c.beginPath(); c.roundRect(x - 7, y1, 14, (y0 - y1) * a, 7); c.fill();
+  c.fillStyle = '#fff'; c.font = font(30, 700); c.textAlign = 'right'; c.textBaseline = 'middle';
+  c.fillText('~370 °C', x - 22, y0 - 10); c.fillText('~100 °C', x - 22, y1 + 4);
+  c.font = font(22, 600); c.fillStyle = 'rgba(255,255,255,.7)'; c.fillText('hottest', x - 22, y0 - 44); c.fillText('coolest', x - 22, y1 + 34);
+  c.restore();
+}
 function captions(c, T) {
   if (T > 7 && T < 15) {
     title(c, T, 7.9, 10.1, 'What is crude oil made of?', W / 2, 92, 48);
@@ -100,6 +154,39 @@ function captions(c, T) {
     title(c, T, 37.4, 41.4, 'At the refinery: the same, but non-stop —', W / 2, 92, 42);
     title(c, T, 37.6, 41.4, 'the fractions are sorted by height, not by time', W / 2, 148, 42);
   }
+  if (T > 40 && T < 46) caption(c, T, 41.8, 44.6, 'Distillation columns', camRf(T), 905, 300, 260, -120);
+  if (T > 44 && T < 52) {
+    const cf = camFu(T);
+    title(c, T, 45.3, 48.0, 'The furnace heats the crude to about 370 °C', W / 2, 92, 44);
+    caption(c, T, 45.6, 48.4, 'Crude in', cf, 300, 355, -40, -120);
+    caption(c, T, 47.5, 50.0, 'Oil runs through the tubes over the burners', cf, 760, 537, 150, -310);
+    caption(c, T, 49.4, 51.6, 'Out at ~370 °C: part liquid, part vapour', cf, 1300, 707, 120, -190);
+  }
+  if (T > 51 && T < 58) {
+    const cc = camCol(T);
+    caption(c, T, 51.8, 54.4, 'Into the column, near the bottom', cc, 250, COL.FEED, -60, -190);
+    title(c, T, 52.6, 55.0, 'The vapour rises,', 420, 200, 44);
+    title(c, T, 52.7, 55.0, 'the heavy liquid falls', 420, 256, 44);
+    caption(c, T, 53.0, 55.0, 'Residue', cc, 470, 1446, 330, 40);
+    title(c, T, 55.0, 57.4, 'Higher up, it is cooler', 420, 200, 44);
+    colReadout(c, T, cc, win(T, 54.2, 57.0, .4));
+  }
+  if (T > 56.5 && T < 62.2) {
+    const ct = camTry(T);
+    title(c, T, 57.6, 61.8, 'On every tray the vapour bubbles through liquid', W / 2, 92, 44);
+    caption(c, T, 58.0, 61.6, 'Bubble cap', ct, 505, 378, -150, -170);
+    caption(c, T, 58.6, 61.6, 'Heavier parts condense into the liquid', ct, 640, 468, -260, 290);
+    caption(c, T, 59.2, 61.6, 'Lighter parts rise on as vapour', ct, 1000, 262, 130, -50);
+    caption(c, T, 59.8, 61.6, 'Over the weir, down to the tray below', ct, 1412, 640, -330, 180);
+  }
+  if (T > 61.5 && T < 71) {
+    const cc = camCol(T), lx = 1190;
+    title(c, T, 62.6, 70.4, 'Each fraction', 330, 470, 44);
+    title(c, T, 62.7, 70.4, 'leaves at its own height', 330, 526, 44);
+    tempBar(c, smooth((T - 62.8) / 1.2) * (1 - smooth((T - 70) / .4)), cc);
+    const rows = [['gas', 822, 46], ['gasoline', 728, 422], ['kerosene', 728, 617], ['diesel', 728, 812], ['heavy', 728, 1013], ['residue', 690, 1560]];
+    rows.forEach(([f, x, y], i) => { const [sx, sy] = toScreen(cc, x, y); stackLabel(c, win(T, 63.2 + i * .45, 70.4, .4), sx, sy, lx, f, Math.max(sy, 92)); });
+  }
 }
 
 // ---------- the frame ----------
@@ -107,7 +194,12 @@ function captions(c, T) {
 const SCENES = [
   [drawPumpjack, camPJ, [-1, -1], 7.8],
   [drawFlask, camFl, [6.9, 7.7], 15.1],
-  [drawLab, camLab, [14.3, 15.1], 99],
+  [drawLab, camLab, [14.3, 15.1], 41.2],
+  [drawRefinery, camRf, [40.4, 41.2], 45.2],
+  [drawFurnace, camFu, [44.4, 45.2], 51.2],
+  [drawColumn, camCol, [50.4, 51.2], 57.4],
+  [drawTray, camTry, [56.6, 57.4], 62.0],
+  [drawColumn, camCol, [61.2, 62.0], 99],
 ];
 function drawScene(g, j, T) { const [fn, camF] = SCENES[j]; fn(g, T, camF(T)); }
 function renderFrame(T) {
@@ -132,7 +224,7 @@ function renderFrame(T) {
 // ---------- set-up ----------
 async function init() {
   cv = document.getElementById('cv'); ctx = cv.getContext('2d'); ctx.imageSmoothingQuality = 'high';
-  await Promise.all([initPumpjack(), initMolecules(), initLab(), ...[500, 600, 700].map(w => document.fonts.load(font(30, w), 'Aa'))]);
+  await Promise.all([initPumpjack(), initMolecules(), initLab(), initRefinery(), initColumn(), ...[500, 600, 700].map(w => document.fonts.load(font(30, w), 'Aa'))]);
   [SCN, SCNX] = canvas(W, H); ML_END = molEnd(1, 1);
   for (let i = 0; i < 4; i++) { const [g, gx] = canvas(480, 270), im = gx.createImageData(480, 270), Rn = rng(90 + i); for (let p = 0; p < im.data.length; p += 4) { const v = Rn() * 255; im.data[p] = im.data[p + 1] = im.data[p + 2] = v; im.data[p + 3] = 255; } gx.putImageData(im, 0, 0); grain.push(g); }
   window.READY = true;

@@ -12,7 +12,7 @@ const FR = {   // the fractions (colours used all through the film)
   gasoline: { name: 'Gasoline', c: 'C5–C10', t: '40–180 °C', col: [246, 238, 196] },
   kerosene: { name: 'Kerosene', c: 'C10–C16', t: '180–270 °C', col: [244, 218, 128] },
   diesel: { name: 'Diesel', c: 'C14–C20', t: '270–350 °C', col: [234, 172, 66] },
-  heavy: { name: 'Heavy gas oil', c: 'C20–C30', t: '340–400 °C', col: [196, 110, 44] },
+  heavy: { name: 'Heavy gas oil', c: 'C20–C30', t: '350–400 °C', col: [196, 110, 44] },
   residue: { name: 'Residue', c: 'C30+', t: 'above 400 °C', col: [70, 52, 46] },
 };
 const rgba = (c, a) => `rgba(${c[0] | 0},${c[1] | 0},${c[2] | 0},${a})`;
