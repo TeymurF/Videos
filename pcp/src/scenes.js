@@ -210,6 +210,7 @@ function drawWell(g, T, cam) {
       const aR = clamp((hv - Math.abs(v)) * Rw * 3 + .5);
       if (aR > 0) {
         sampWrap(TILE, (u - th / TAU) * TILE.w, (clamp(v, -1, 1) * .99 / GEO.VMAX + 1) * .5 * TILE.h);
+        const mk = markAt(v, th); if (mk > 0) { markPaint(PR, PG, PB, mk); PR = OR_; PG = OG_; PB = OB_; }
         r = lerp(r, PR * .82, aR); gg = lerp(gg, PG * .82, aR); b = lerp(b, PB * .84, aR);
       }
       PR = r; PG = gg; PB = b; return a;
@@ -218,6 +219,9 @@ function drawWell(g, T, cam) {
   }
   // in the oil layer: oil working through the rock towards the well
   oilInRock(g, T, cam);
+  // the rotor turning, at the top of its window (while the pump is named)
+  const ap = smooth((T - 15.9) / .5) * (1 - smooth((T - 17.9) / .4));
+  turnArrow(g, AX, PW[1] + 9, 13, 3.6, ap, T, 1.4);
   // the rods turning (shown while they are named)
   const ar = smooth((T - 9.8) / .5) * (1 - smooth((T - 12.2) / .4));
   turnArrow(g, AX, 690, 15, 4, ar, T, 1.6); turnArrow(g, AX, 885, 15, 4, ar, T, 1.6);
@@ -292,6 +296,7 @@ function drawExpl(g, T, cam) {
     const sx = (HX - RB[0]) * 2;   // the head and its neck: rigid, they only slide
     g.drawImage(A.xrotor, sx, 0, A.xrotor.width - sx, A.xrotor.height, x1, RB[1], RB[2] - HX, RB[3] - RB[1]);
     pinPatch(g, dR, psi);
+    rotorMark(g, xt, x1, psi);
   };
   g.save(); g.beginPath(); g.rect(ST[1], 0, 2000, EXP.H); g.clip(); drawRotor(); g.restore();
   if (RB[0] + dR < WN[1]) {   // seen through the stator's window, in the dark of the bore
@@ -316,6 +321,19 @@ function helixStrip() {
     cy[i] = a < 0 ? (i ? cy[i - 1] : EXP.AXIS) : RB[1] + (a + b) / 4;
   }
   return HELIXC = { c, x0, cy };
+}
+// the mark along the rotor (as markAt in main.js), drawn column by column on the helix at its own height
+function rotorMark(g, xa, xb, psi) {
+  const HC = helixStrip(), Rr = 22.5, w = MARKW;
+  for (const a of [MARK - psi, MARK - psi + PI]) {
+    const v0 = Math.sin(a - w), v1 = Math.sin(a + w), vis = clamp(-Math.cos(a) * 4);
+    if (vis <= 0) continue;
+    g.fillStyle = `rgba(${MARKC.join(',')},${(.85 * vis).toFixed(3)})`;
+    for (let x = Math.ceil(xa * 2) / 2; x < xb; x += .5) {
+      const cy = HC.cy[clamp(Math.round((x - HC.x0) * 2), 0, HC.cy.length - 1)];
+      g.fillRect(x, cy + Rr * Math.min(v0, v1), .55, Rr * Math.abs(v1 - v0));
+    }
+  }
 }
 // the flat with the pin on the rotor's head, turned by psi round the head's axis (both ends of the pin)
 function pinPatch(g, dR, psi) {
@@ -394,8 +412,9 @@ function inset(c, T, a) {
   c.fillStyle = gr; c.beginPath(); c.arc(rx, ry, R * k, 0, TAU); c.fill();
   const ox = E * Math.cos(th) * k, oy = E * Math.sin(th) * k;   // the rotor's own axis
   c.fillStyle = '#ffb703'; c.beginPath(); c.arc(ox, oy, 3.2, 0, TAU); c.fill();
-  const bm = 2 * PI * u - th + PI;                                   // a mark on the rotor: turns with it
-  c.fillStyle = 'rgba(30,30,34,.85)'; c.beginPath(); c.arc(rx + Math.cos(bm) * R * k * .62, ry + Math.sin(bm) * R * k * .62, 4.5, 0, TAU); c.fill();
+  // the red lines along the rotor (markAt in main.js), cut across: they turn with it
+  c.strokeStyle = `rgb(${MARKC.join(',')})`; c.lineWidth = 6; c.lineCap = 'butt';
+  for (const m of [MARK - th, MARK - th + PI]) { c.beginPath(); c.arc(rx, ry, R * k - 3, m - MARKW, m + MARKW); c.stroke(); }
   c.restore();
 }
 
@@ -422,46 +441,46 @@ function captions(c, T) {
   const cd = T < 8 ? camDrive(T) : null, cw = camWell(T), cx = camExpl(T), cp = camPump(T);
   // the drive
   if (T < 7) {
-    caption(c, T, 1.0, 6.3, 'Привод: электродвигатель и редуктор', cd, 700, 250, -260, -170);
-    caption(c, T, 2.7, 6.3, 'Вращает колонну штанг', cd, DRV.ROD.x, 478, 330, -40);
-    caption(c, T, 3.9, 6.3, 'Устье скважины', cd, 910, 682, 320, 120);
+    caption(c, T, 1.0, 6.3, 'Drive: electric motor and gearbox', cd, 700, 250, -260, -170);
+    caption(c, T, 2.7, 6.3, 'Turns the rod string', cd, DRV.ROD.x, 478, 330, -40);
+    caption(c, T, 3.9, 6.3, 'Wellhead', cd, 910, 682, 320, 120);
   }
   // down the well
   if (T > 8 && T < 18.2) {
-    caption(c, T, 8.7, 12.1, 'Обсадная колонна', cw, 450, 600, -360, -80);
-    caption(c, T, 9.3, 12.1, 'НКТ: подъёмные трубы', cw, 468, 650, -360, 70);
-    caption(c, T, 9.9, 12.1, 'Штанги вращаются', cw, 495, 690, 340, 20);
-    caption(c, T, 13.6, 16.5, 'Нефтяной пласт', cw, 250, 1560, -40, -150);
-    caption(c, T, 14.2, 16.5, 'Нефть поступает в скважину', cw, 420, 1542, 360, 150);
-    caption(c, T, 15.6, 18.1, 'Винтовой насос', cw, 506, 1240, 360, -40, 34);
+    caption(c, T, 8.7, 12.1, 'Casing', cw, 450, 600, -360, -80);
+    caption(c, T, 9.3, 12.1, 'Tubing: the production pipe', cw, 468, 650, -360, 70);
+    caption(c, T, 9.9, 12.1, 'The rods turn', cw, 495, 690, 340, 20);
+    caption(c, T, 13.6, 16.5, 'Oil-bearing rock', cw, 250, 1560, -40, -150);
+    caption(c, T, 14.2, 16.5, 'Oil flows into the well', cw, 420, 1542, 360, 150);
+    caption(c, T, 15.6, 18.1, 'Progressing cavity pump', cw, 506, 1240, 360, -40, 34);
   }
   // the pump apart
   if (T > 20 && T < 29.6) {
-    caption(c, T, 20.4, 25.2, 'Приёмный фильтр', cx, 170, 452, 0, -170);
-    caption(c, T, 21.0, 25.2, 'Статор: резиновая обойма', cx, 860, 470, -40, -190);
-    caption(c, T, 21.6, 25.2, 'Ротор: стальной винт', cx, 1300, 470, 0, 180);
-    caption(c, T, 25.8, 28.9, 'Ротор вкручивается в статор', cx, 1500 - 660 * S5((T - T_SC0) / (T_SC1 - T_SC0)), 470, 0, 180);
+    caption(c, T, 20.4, 25.2, 'Intake screen', cx, 170, 452, 0, -170);
+    caption(c, T, 21.0, 25.2, 'Stator: rubber lining', cx, 860, 470, -40, -190);
+    caption(c, T, 21.6, 25.2, 'Rotor: steel helix', cx, 1300, 470, 0, 180);
+    caption(c, T, 25.8, 28.9, 'The rotor screws into the stator', cx, 1500 - 660 * S5((T - T_SC0) / (T_SC1 - T_SC0)), 470, 0, 180);
   }
   // inside
   if (T > 30.4 && T < 45.2) {
-    caption(c, T, 30.9, 34.0, 'Ротор вращается', cp, 560, YA + 6, 0, 210);
-    caption(c, T, 31.3, 34.0, 'Статор: резина', cp, 760, YA - 34, 120, -200);
-    if (T > 34.2 && T < 37.6) { const q = cavCentroid(CAV_ID, T); if (q) caption(c, T, 34.4, 37.4, 'Полость с нефтью движется вверх', cp, q[0], q[1], 0, -230); }
+    caption(c, T, 30.9, 34.0, 'The rotor turns', cp, 560, YA + 6, 0, 210);
+    caption(c, T, 31.3, 34.0, 'Stator: rubber', cp, 760, YA - 34, 120, -200);
+    if (T > 34.2 && T < 37.6) { const q = cavCentroid(CAV_ID, T); if (q) caption(c, T, 34.4, 37.4, 'A cavity of oil moves up', cp, q[0], q[1], 0, -230); }
     inset(c, T, smooth((T - 37.8) / .5) * (1 - smooth((T - 42.4) / .5)));
-    caption(c, T, 37.9, 42.6, 'Поперечное сечение', null, 1290, 842, 0, 0, 28);
-    caption(c, T, 38.3, 42.6, 'Ротор катится по обойме', cp, XSEC, YA + RIN + 16, -380, 250);
-    caption(c, T, 42.4, 45.0, 'Нефть уходит в НКТ', cp, 1560, 462, -120, -200);
+    caption(c, T, 37.9, 42.6, 'Cross-section', null, 1290, 842, 0, 0, 28);
+    caption(c, T, 38.3, 42.6, 'The rotor rolls round inside the stator', cp, XSEC, YA + RIN + 16, -380, 250);
+    caption(c, T, 42.4, 45.0, 'Oil goes on into the tubing', cp, 1560, 462, -120, -200);
   }
   // up to the surface
   if (T > 47.5) {
-    caption(c, T, 48.2, 52.8, 'Нефть поднимается по НКТ', cw, 489, Math.max(tubLevel(T), TUB_TOP), 360, 0);
-    caption(c, T, 54.2, 57.4, 'Нефть уходит в выкидную линию', cw, 720, WEL.FLOW_Y, 0, -150);
+    caption(c, T, 48.2, 52.8, 'Oil rises up the tubing', cw, 489, Math.max(tubLevel(T), TUB_TOP), 360, 0);
+    caption(c, T, 54.2, 57.4, 'Oil leaves along the flowline', cw, 720, WEL.FLOW_Y, 0, -150);
     const cf = smooth((T - 58.0) / .5);
     if (cf > 0) {
-      caption(c, T, 58.0, 60.5, 'Привод', cw, 420, 80, -260, 0, 24);
-      caption(c, T, 58.15, 60.5, 'Штанги в НКТ', cw, 489, 700, 260, 0, 24);
-      caption(c, T, 58.3, 60.5, 'Насос', cw, 505, 1260, 260, 0, 24);
-      caption(c, T, 58.45, 60.5, 'Пласт', cw, 250, 1560, -260, 0, 24);
+      caption(c, T, 58.0, 60.5, 'Drive', cw, 420, 80, -260, 0, 24);
+      caption(c, T, 58.15, 60.5, 'Rods in the tubing', cw, 489, 700, 260, 0, 24);
+      caption(c, T, 58.3, 60.5, 'Pump', cw, 505, 1260, 260, 0, 24);
+      caption(c, T, 58.45, 60.5, 'Oil-bearing rock', cw, 250, 1560, -260, 0, 24);
     }
   }
 }
@@ -508,7 +527,7 @@ function renderFrame(T) {
 async function init() {
   cv = document.getElementById('cv'); ctx = cv.getContext('2d'); ctx.imageSmoothingQuality = 'high';
   await Promise.all([initPump(), ...['drive2x', 'well2x', 'exploded_bg2x', 'xrotor', 'xpin', 'xintake', 'wellrods'].map(k => load(k, 'assets/' + k + '.png')),
-    ...[500, 600, 700].map(w => document.fonts.load(font(30, w), 'Аа'))]);
+    ...[500, 600, 700].map(w => document.fonts.load(font(30, w), 'Aa Аа'))]);
   const mk = (w, h) => { const c = document.createElement('canvas'); c.width = w; c.height = h; const x = c.getContext('2d'); x.imageSmoothingQuality = 'high'; return [c, x]; };
   [SCN, SCNX] = mk(W, H); [OFF, OFFX] = mk(2240, 2240);
   WPX = pixels(A.well2x); WRODS = pixels(A.wellrods);

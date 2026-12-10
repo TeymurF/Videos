@@ -90,6 +90,21 @@ function rotorAt(x, th) {
   if (x < XHD1) { RK = 3; RR = lerp(RNK, RHD, smooth((x - XN1) / 2.6)) - (RHD - RSH) * smooth((x - XHD1 + 2.6) / 2.6); return; }
   RK = 4; RR = RSH;
 }
+// a mark along the rotor, fixed to it (straight lines at fixed angles round its section). A turning helix looks
+// exactly like the same helix sliding along its axis, so without something fixed to the rotor its turning can't be
+// seen; the mark stays at its height and goes round, out of sight behind and back. t: where the visible (near)
+// surface is, across the section, -1..1; rot: how far the rotor has turned (its body turns by -rot). 0..1
+const MARK = .6, MARKC = [214, 46, 38], MARKW = .2;   // where round the section, its colour (paint), half-width (rad)
+function markAt(t, rot) {
+  t = Math.max(-1, Math.min(1, t));
+  // two lines, opposite each other, so one is always in sight
+  const ph = Math.atan2(t, -Math.sqrt(1 - t * t)) + rot - MARK, d = ((ph % PI) + 2.5 * PI) % PI - PI / 2;
+  return clamp((MARKW - Math.abs(d)) / .05);
+}
+function markPaint(r, g, b, m) {   // the paint on steel, lit as the steel there is
+  const L = .25 + .85 * (r + g + b) / 3 / 190;
+  OR_ = lerp(r, MARKC[0] * L, m * .92); OG_ = lerp(g, MARKC[1] * L, m * .92); OB_ = lerp(b, MARKC[2] * L, m * .92);
+}
 // the stator's opening in the cut plane: half-height at slot angle (ca, sa)
 function opening(ca, sa) {
   const c = Math.abs(ca), s = Math.abs(sa);
@@ -231,6 +246,7 @@ function interior(c, cam, T) {
             pr = r / blurQ; pg = g / blurQ; pb = b / blurQ;
             if (o.rr < R) { const k = o.rr / R; pr *= .55 + .45 * k; pg *= .55 + .45 * k; pb *= .55 + .45 * k; }
           } else { prof(o.k === 3 ? HEADP : SHAFTP, tc); pr = PR; pg = PG; pb = PB; }
+          const mk = markAt(tc, th); if (mk > 0) { markPaint(pr, pg, pb, mk); pr = OR_; pg = OG_; pb = OB_; }
           const dk = 1 - .004 * o.cx; pr *= dk; pg *= dk; pb *= dk;
           if (dep > 0) {
             oilMix(pr, pg, pb, dep, oilN, fillAt(dep / 2)); pr = OR_; pg = OG_; pb = OB_;

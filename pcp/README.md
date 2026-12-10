@@ -1,6 +1,6 @@
 # Progressing cavity pump: where it sits, how it is built, how it works
 
-A 60-second clip with short on-screen captions (Russian) and no voice, built from four still images in
+A 60-second clip with short on-screen captions (English) and no voice, built from four still images in
 `src/assets`:
 
 - `drive.webp`: the drive head on the wellhead;
@@ -34,6 +34,11 @@ lobe (Moineau) pump.
 - The rotor's axis orbits the stator's axis at the eccentricity E, while the rotor turns the other way about its
   own axis.
 - Cavities are bounded by the seal lines, which move up the pump as the rotor turns.
+
+A perfect helix that turns looks exactly like the same helix sliding along its axis, so the rotor carries two
+red lines along it, fixed to it and opposite each other. They stay at their height and go round, out of sight
+and back, so its turning can be seen, in the well's window, in the cutaway, while it is screwed in, and in the
+cross-section inset.
 
 One rotation angle drives the drive's arrows, the rods, the pump's window in the well, the cutaway, the inset
 and the sound, so they all turn together.
