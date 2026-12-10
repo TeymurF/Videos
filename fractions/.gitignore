@@ -1,0 +1,5 @@
+out/*
+!out/oil-fractions.mp4
+src/assets/*.png
+tools/__pycache__
+node_modules
