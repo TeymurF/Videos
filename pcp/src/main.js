@@ -1,6 +1,6 @@
-// Progressing cavity pump, no words: the pump closed -> the cutaway opens on a dry pump -> the rotor starts
-// turning -> oil comes in through the intake and is carried up, cavity by cavity, into the tubing.
-// Deterministic: renderFrame(T) draws any moment.
+// The pump's cutaway (src/assets/open.webp), drawn at any moment by drawPump(c, T, cam): the rotor turning, the oil
+// carried up cavity by cavity into the tubing. The film around it (the drive, the well, the pump taken apart, the
+// captions) is in scenes.js.
 //
 // The window into the pump is drawn here, not taken from the picture, from the pump's real geometry (a 1:2 lobe
 // Moineau pump). x runs along the pump (picture px), y is up/down, d is depth (away from the camera); the near
@@ -12,7 +12,8 @@
 //   sin a). So the rotor always touches the slot's sides, and the cavities between them run up the pump, one
 //   stator pitch per turn of the rotor; seen from the side the rotor's wave moves one rotor pitch per turn while
 //   the whole rotor sways by +-E.
-const W = 1920, H = 1080, IW = GEO.W1, IH = GEO.H1, TOTAL = 36;
+const W = 1920, H = 1080, IW = GEO.W1, IH = GEO.H1;
+let VW = W, VH = H;                     // the canvas the pump is drawn on (bigger when it is to be turned)
 const S1 = W / IW, TAU = Math.PI * 2, PI = Math.PI;
 const clamp = (x, a = 0, b = 1) => Math.max(a, Math.min(b, x));
 const lerp = (a, b, k) => a + (b - a) * k;
@@ -33,12 +34,12 @@ const XH1 = 1256, XN1 = 1277;           // the helix ends; the neck to the head
 const HD = GEO.HEAD, XHD1 = HD.x1, RHD = HD.r, RSH = GEO.SHAFT.r, RNK = 12.5;
 const BOLT = GEO.BOLT;
 
-// ---------- timeline ----------
-const T_WIPE = 4.2, D_WIPE = 2.0;       // the cut opens, left to right
-const T_ROT = 7.4, D_ROT = 1.6, REV = .42;   // the rotor starts; turns per second once running
+// ---------- the drive: one angle for the whole film (the motor, the rods and the rotor turn together) ----------
+const T_ROT = 1.2, D_ROT = 1.6, REV = .42;   // the motor starts; turns per second once running
 const OMEGA = TAU * REV;
 const theta = T => { if (T <= T_ROT) return 0; const x = (T - T_ROT) / D_ROT; if (x < 1) return OMEGA * D_ROT * x * x * x * x * (x * (x - 3) + 2.5); return OMEGA * (D_ROT * .5 + T - T_ROT - D_ROT); };
-let KF = 0, T_ENTER = 0, T_IN = 0, T_TOP = 0, T_TUB = 0, T_FULL = 0;   // solved in init
+// the pump has been running a while when we look inside: every cavity full (the oil's leading edge far up)
+const KF = -1000, T_IN = -100;
 // the oil's leading edge: always on a line where the rotor seals against the stator (they run at x = XP + LAM th / pi)
 const front = T => XP + LAM * (theta(T) / PI - KF);
 // above the stator the oil runs into wider spaces, so its level rises slower there: the volume the cavities have
@@ -55,22 +56,10 @@ function upFront(T) {
   }
   return 1e9;
 }
-const CAM = [
-  [0, 836, 470, 1.0], [T_WIPE, 836, 472, 1.05], [T_WIPE + D_WIPE + .3, 836, 476, 1.08], [T_ROT - .2, 780, 482, 1.22],
-  [9.6, 640, 484, 1.75], [12.6, 930, 484, 1.75], [14.6, 1160, 484, 1.75], [16.2, 1300, 484, 1.95], [20.8, 1350, 484, 2.06],
-  [22.8, 850, 484, 3.4], [26.4, 930, 484, 3.4], [28.4, 1330, 482, 2.45], [30.4, 1370, 482, 2.45],
-  [32.8, 836, 470, 1.0], [TOTAL, 836, 470, 1.025],
-];
 
 const A = {};
-let ctx, cv, lay, layx, scr, scrx, grain = [];
+let scr, scrx;
 let TILE, HEADP, SHAFTP, NOISE, MSL, MTU;
-function camAt(T) {
-  let k = CAM.findIndex(c => c[0] >= T); if (k <= 0) k = k < 0 ? CAM.length - 1 : 1;
-  const a = CAM[k - 1], b = CAM[k], e = T >= b[0] ? 1 : ease((T - a[0]) / (b[0] - a[0]));
-  const z = Math.exp(lerp(Math.log(a[3]), Math.log(b[3]), e)), s = S1 * z, hw = W / 2 / s, hh = H / 2 / s;
-  return { cx: clamp(lerp(a[1], b[1], e), hw, IW - hw), cy: clamp(lerp(a[2], b[2], e), hh, IH - hh), s };
-}
 
 // ---------- pixel data ----------
 function pixels(img, w = img.width, h = img.height) {
@@ -132,13 +121,22 @@ function oilMix(r, g, b, d, n, a) {
   OR_ = lerp(r, r * tr + OILS[0] * sc, a); OG_ = lerp(g, g * tg + OILS[1] * sc, a); OB_ = lerp(b, b * tb + OILS[2] * sc, a);
 }
 const RUB = [37, 36, 35], STEEL = [36, 37, 39];
+// to follow the cavities, each can be tinted its own colour (CAVK: how much). The two chains of cavities either side
+// of the rotor close on alternate seal lines: those on the a > aC side between even ones, the others between odd ones
+let CAVK = 0;
+const CAVC = [[236, 128, 24], [40, 150, 235], [110, 200, 50], [225, 60, 150]];
+function cavId(su, pSide) { return pSide ? 2 * Math.floor(su / 2) : 2 * Math.floor((su - 1) / 2) + 1; }
+function cavTint(r, g, b, su, pSide, k = 1) {
+  const c = CAVC[((cavId(su, pSide) % 4) + 4) % 4], L = .35 + .9 * (r + g + b) / 3 / 110, a = CAVK * .85 * k;
+  OR_ = lerp(r, c[0] * L, a); OG_ = lerp(g, c[1] * L, a); OB_ = lerp(b, c[2] * L, a);
+}
 let IMD = null;
 function interior(c, cam, T) {
   const th = theta(T), xf = front(T), s = cam.s, xw = wipeX(T), xu = upFront(T);
   if (xw < XW0 - 80) return;
   const xfP = KF % 2 === 0 ? xf : xf - LAM, xfM = KF % 2 === 0 ? xf - LAM : xf;
-  const X0 = Math.max(0, Math.floor((XW0 - 1 - cam.cx) * s + W / 2)), X1 = Math.min(W, Math.ceil((XW1 + 1 - cam.cx) * s + W / 2));
-  const Y0 = Math.max(0, Math.floor((YA - RIN - 1 - cam.cy) * s + H / 2)), Y1 = Math.min(H, Math.ceil((YA + RIN + 1 - cam.cy) * s + H / 2));
+  const X0 = Math.max(0, Math.floor((XW0 - 1 - cam.cx) * s + VW / 2)), X1 = Math.min(VW, Math.ceil((XW1 + 1 - cam.cx) * s + VW / 2));
+  const Y0 = Math.max(0, Math.floor((YA - RIN - 1 - cam.cy) * s + VH / 2)), Y1 = Math.min(VH, Math.ceil((YA + RIN + 1 - cam.cy) * s + VH / 2));
   const w = X1 - X0, h = Y1 - Y0; if (w <= 0 || h <= 0) return;
   if (!IMD || IMD.width !== w || IMD.height !== h) IMD = scrx.createImageData(w, h);
   const D = IMD.data;
@@ -149,7 +147,7 @@ function interior(c, cam, T) {
   // per column
   const cols = [];
   for (let px = 0; px < w; px++) {
-    const x = (X0 + px + .5 - W / 2) / s + cam.cx;
+    const x = (X0 + px + .5 - VW / 2) / s + cam.cx;
     const o = { x };
     const u = (x - XP) / LAM, al = PI * u; o.ca = Math.cos(al); o.sa = Math.sin(al);
     o.st = x >= XW0 - 2 && x <= XS1;
@@ -158,6 +156,7 @@ function interior(c, cam, T) {
     rotorAt(x, th); o.k = RK; o.cx = RCX; o.cy = RCY; o.rr = RR;
     if (RK) { rotorAt(x + .5, th); const sl = (RCY - o.cy) / .5; o.cs = 1 / Math.sqrt(1 + sl * sl); o.hv = o.rr / o.cs; } else { o.cs = 1; o.hv = 0; }
     o.q = (x - XP) / LAM - .75 - th / TAU;
+    o.su = (x - XP) / LAM - th / PI;                      // which cavity: seal lines are at whole numbers
     // the slot holds two cavities, one each side of the rotor (along the slot: a > aC and a < aC); each closes
     // where the rotor reaches its end of the slot, and is filled up to one of those closing lines
     o.aC = 2 * E * Math.cos(PI * (x - XP) / LAM - th);
@@ -173,7 +172,7 @@ function interior(c, cam, T) {
   }
   let i = 0;
   for (let py = 0; py < h; py++) {
-    const y = (Y0 + py + .5 - H / 2) / s + cam.cy, yy = y - YA, ay = Math.abs(yy);
+    const y = (Y0 + py + .5 - VH / 2) / s + cam.cy, yy = y - YA, ay = Math.abs(yy);
     for (let px = 0; px < w; px++, i += 4) {
       const o = cols[px];
       const aW = clamp((o.hw - ay) * s + .5) * clamp((o.x - XW0 + .3) * s) * clamp((XW1 + .3 - o.x) * s);
@@ -205,6 +204,7 @@ function interior(c, cam, T) {
       }
       const fillAt = dd => o.st ? (dd * o.ca + yy * o.sa > o.aC ? o.fP : o.fM) : o.fill;
       oilMix(fr, fg, fb, fd, oilN, fillAt(fd)); fr = OR_; fg = OG_; fb = OB_;
+      if (CAVK > 0 && o.st) { cavTint(fr, fg, fb, o.su, fd * o.ca + yy * o.sa > o.aC); fr = OR_; fg = OG_; fb = OB_; }
       // the rubber's cut face
       let aF = 0, rr_ = 0, rg_ = 0, rb_ = 0;
       if (o.st) {
@@ -232,7 +232,10 @@ function interior(c, cam, T) {
             if (o.rr < R) { const k = o.rr / R; pr *= .55 + .45 * k; pg *= .55 + .45 * k; pb *= .55 + .45 * k; }
           } else { prof(o.k === 3 ? HEADP : SHAFTP, tc); pr = PR; pg = PG; pb = PB; }
           const dk = 1 - .004 * o.cx; pr *= dk; pg *= dk; pb *= dk;
-          if (dep > 0) { oilMix(pr, pg, pb, dep, oilN, fillAt(dep / 2)); pr = OR_; pg = OG_; pb = OB_; }
+          if (dep > 0) {
+            oilMix(pr, pg, pb, dep, oilN, fillAt(dep / 2)); pr = OR_; pg = OG_; pb = OB_;
+            if (CAVK > 0 && o.st) { const dd = dep / 2; cavTint(pr, pg, pb, o.su, dd * o.ca + yy * o.sa > o.aC, 1 - Math.exp(-.05 * dep)); pr = OR_; pg = OG_; pb = OB_; }
+          }
         }
       }
       let r = fr, g = fg, b = fb;
@@ -285,12 +288,12 @@ function bolt(c, T) {
 // ---------- gas bubbles in the oil: carried with their cavity, a helix up the pump ----------
 let BUB = [];
 function bubbles(c, T) {
-  const th = theta(T), xf = front(T), xu = upFront(T); if (T < T_ENTER - .5) return;
+  const th = theta(T);
   c.save();
   c.beginPath(); c.roundRect(XW0, YA - RIN, XW1 - XW0, 2 * RIN, RCOR); c.clip();
   c.lineCap = 'round';
   const pos = (b, th) => {
-    const u = b.u + th / PI, x = XP + u * LAM;
+    const u = U_LO + (((b.u + th / PI - U_LO) % 8) + 8) % 8, x = XP + u * LAM;
     let xx = x, al;
     if (x <= XS1) al = PI * u; else { al = PI * (XS1 - XP) / LAM; xx = XS1 + (x - XS1) * KC; }
     const ca = Math.cos(al), sa = Math.sin(al);
@@ -299,12 +302,12 @@ function bubbles(c, T) {
   const dth = (theta(T + 1 / 120) - theta(T - 1 / 120));
   for (const b of BUB) {
     const [x, d, y] = pos(b, th);
-    if (x < XW0 + 2 || x > XW1 - 3 || (x > XS1 ? x > xu - 3 : x > (b.pl === (KF % 2 === 0) ? xf : xf - LAM))) continue;
+    if (x < XW0 + 2 || x > XW1 - 3) continue;
     if (d < 0) continue;                                          // in the half cut away
     if (x <= XS1) { const al = PI * (x - XP) / LAM; if (Math.abs(y) > opening(Math.cos(al), Math.sin(al)) - b.r * .5) continue; }
     else if (Math.abs(y) > RIN - 1) continue;
     rotorAt(x, th); if (RK && Math.abs(y - RCY) < RR) { const dep = RCX - Math.sqrt(RR * RR - (y - RCY) ** 2); if (dep < d) continue; }
-    const [x0, , y0] = pos(b, th - dth / 2), [x1, , y1] = pos(b, th + dth / 2);
+    const [x0, , y0] = pos(b, th - dth / 2), [x1, , y1] = pos(b, th + dth / 2); if (Math.abs(x1 - x0) > LAM) continue;
     const tv = Math.exp(-.035 * d), fade = clamp((XW1 - 3 - x) / 12) * clamp((x - XW0 - 2) / 6);
     const a = .8 * tv * fade; if (a < .02) continue;
     // a gas bubble: a dark refracting rim, a clearer (lighter) body that lets the light through, a glint
@@ -359,67 +362,52 @@ function outsideOil(c, T) {
   }
 }
 
-// ---------- the frame ----------
-const wipeX = T => lerp(XW0 - 120, XW1 + 420, ease((T - T_WIPE) / D_WIPE));
-function renderFrame(T) {
-  T = clamp(T, 0, TOTAL - 1e-3);
-  const cam = camAt(T);
-  ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.globalAlpha = 1; ctx.globalCompositeOperation = 'source-over'; ctx.filter = 'none';
-  ctx.fillStyle = '#000'; ctx.fillRect(0, 0, W, H);
-  const tf = [cam.s, 0, 0, cam.s, W / 2 - cam.cx * cam.s, H / 2 - cam.cy * cam.s];
-  ctx.setTransform(...tf);
-  ctx.drawImage(A.closed2x, 0, 0, IW, IH);
-  const xw = wipeX(T);
-  if (xw > -200) {
-    layx.setTransform(1, 0, 0, 1, 0, 0); layx.globalCompositeOperation = 'source-over'; layx.clearRect(0, 0, W, H);
-    layx.setTransform(...tf); layx.drawImage(A.open2x, 0, 0, IW, IH);
-    if (xw < IW + 200) {
-      const g = layx.createLinearGradient(xw - 70, 0, xw, 0); g.addColorStop(0, 'rgba(0,0,0,1)'); g.addColorStop(1, 'rgba(0,0,0,0)');
-      layx.globalCompositeOperation = 'destination-in'; layx.fillStyle = g; layx.fillRect(-10, -10, IW + 20, IH + 20);
-    }
-    ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.drawImage(lay, 0, 0); ctx.setTransform(...tf);
-  }
-  outsideOil(ctx, T);
-  interior(ctx, cam, T);
-  ctx.setTransform(...tf);
-  bolt(ctx, T);
-  bubbles(ctx, T);
-  // finish: vignette, grain, fades
-  ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.globalAlpha = 1; ctx.filter = 'none';
-  const v = ctx.createRadialGradient(W / 2, H / 2, H * .42, W / 2, H / 2, H * 1.05); v.addColorStop(0, 'rgba(0,0,0,0)'); v.addColorStop(1, 'rgba(0,0,0,.32)');
-  ctx.fillStyle = v; ctx.fillRect(0, 0, W, H);
-  ctx.globalAlpha = .035; ctx.globalCompositeOperation = 'overlay'; ctx.drawImage(grain[Math.floor(T * 24) % grain.length], 0, 0, W, H);
-  ctx.globalCompositeOperation = 'source-over'; ctx.globalAlpha = 1;
-  const f = Math.max(1 - clamp(T / .9), clamp((T - (TOTAL - 1.3)) / 1.3)); if (f > 0) { ctx.fillStyle = `rgba(0,0,0,${f})`; ctx.fillRect(0, 0, W, H); }
+// ---------- a picture with its edges carried on outwards (soft, from a small copy), so a turned or pulled-back
+// camera never shows where the picture ends ----------
+const EXTC = new Map();
+function drawExt(g, im, w, h, E = 4000) {
+  let m = EXTC.get(im);
+  if (!m) { m = document.createElement('canvas'); m.width = Math.max(4, im.width >> 4); m.height = Math.max(4, im.height >> 4); const mg = m.getContext('2d'); mg.imageSmoothingQuality = 'high'; mg.drawImage(im, 0, 0, m.width, m.height); EXTC.set(im, m); }
+  const mw = m.width, mh = m.height, o = 2;
+  g.drawImage(m, 0, 1, 1, mh - 2, -E, 0, E + o, h);  g.drawImage(m, mw - 1, 1, 1, mh - 2, w - o, 0, E + o, h);
+  g.drawImage(m, 1, 0, mw - 2, 1, 0, -E, w, E + o);  g.drawImage(m, 1, mh - 1, mw - 2, 1, 0, h - o, w, E + o);
+  g.drawImage(m, 0, 0, 1, 1, -E, -E, E + o, E + o); g.drawImage(m, mw - 1, 0, 1, 1, w - o, -E, E + o, E + o);
+  g.drawImage(m, 0, mh - 1, 1, 1, -E, h - o, E + o, E + o); g.drawImage(m, mw - 1, mh - 1, 1, 1, w - o, h - o, E + o, E + o);
+  g.drawImage(im, 0, 0, w, h);
+}
+
+// ---------- the pump at moment T, camera cam {cx, cy, s}, on a VW x VH canvas ----------
+const wipeX = T => 1e9;                  // the cut is open
+function drawPump(c, T, cam) {
+  c.setTransform(1, 0, 0, 1, 0, 0); c.globalAlpha = 1; c.globalCompositeOperation = 'source-over'; c.filter = 'none';
+  c.fillStyle = '#121213'; c.fillRect(0, 0, VW, VH);
+  const tf = [cam.s, 0, 0, cam.s, VW / 2 - cam.cx * cam.s, VH / 2 - cam.cy * cam.s];
+  c.setTransform(...tf); drawExt(c, A.open2x, IW, IH);
+  outsideOil(c, T);
+  interior(c, cam, T);
+  c.setTransform(...tf);
+  bolt(c, T);
+  bubbles(c, T);
+  c.setTransform(1, 0, 0, 1, 0, 0);
 }
 
 // ---------- set-up ----------
 const load = (k, src) => new Promise((res, rej) => { const i = new Image(); i.onload = () => { A[k] = i; res(); }; i.onerror = () => rej(new Error('missing ' + src)); i.src = src; });
-async function init() {
-  cv = document.getElementById('cv'); ctx = cv.getContext('2d'); ctx.imageSmoothingQuality = 'high';
-  await Promise.all(['closed2x', 'open2x', 'rotor_tile', 'head_prof', 'shaft_prof', 'bolt', 'slots', 'tubing', 'noise'].map(k => load(k, 'assets/' + k + '.png')));
-  const mk = () => { const c = document.createElement('canvas'); c.width = W; c.height = H; const x = c.getContext('2d'); x.imageSmoothingQuality = 'high'; return [c, x]; };
-  [lay, layx] = mk(); [scr, scrx] = mk();
+const U_LO = (XW0 - 1.5 * LAM - XP) / LAM;   // bubbles ride in a band 8 pitches long that starts below the window
+async function initPump() {
+  await Promise.all(['open2x', 'rotor_tile', 'head_prof', 'shaft_prof', 'bolt', 'slots', 'tubing', 'noise'].map(k => load(k, 'assets/' + k + '.png')));
+  const mk = (w, h) => { const c = document.createElement('canvas'); c.width = w; c.height = h; const x = c.getContext('2d'); x.imageSmoothingQuality = 'high'; return [c, x]; };
+  [scr, scrx] = mk(2400, 2400);
   TILE = pixels(A.rotor_tile); HEADP = pixels(A.head_prof); SHAFTP = pixels(A.shaft_prof); NOISE = pixels(A.noise);
   MSL = pixels(A.slots); MTU = pixels(A.tubing);
-  for (let i = 0; i < 4; i++) { const g = document.createElement('canvas'); g.width = 480; g.height = 270; const gx = g.getContext('2d'), im = gx.createImageData(480, 270), Rn = rng(90 + i); for (let p = 0; p < im.data.length; p += 4) { const v = Rn() * 255; im.data[p] = im.data[p + 1] = im.data[p + 2] = v; im.data[p + 3] = 255; } gx.putImageData(im, 0, 0); grain.push(g); }
-  // the oil reaches the stator's lower end shortly after the rotor is up to speed
-  const want = T_ROT + 2.0;
-  KF = Math.round(theta(want) / PI - (XW0 - 6 - XP) / LAM);
-  const when = x => { let a = T_ROT, b = TOTAL; for (let k = 0; k < 60; k++) { const m = (a + b) / 2; if (front(m) < x) a = m; else b = m; } return b; };
-  T_ENTER = when(XW0); T_IN = T_ROT - .8; T_TOP = when(XS1);   // the well's oil is at the intake before the rotor starts
-  const whenU = x => { let a = T_ROT, b = TOTAL; for (let k = 0; k < 60; k++) { const m = (a + b) / 2; if (upFront(m) < x) a = m; else b = m; } return b; };
-  T_FULL = whenU(XW1); T_TUB = whenU(X_TB);
-  // bubbles: placed in the cavities (inside the slot, clear of the rotor), behind the oil's leading edge
-  const Rn = rng(17); const uF = -KF;
-  for (let k = 0; k < 1400 && BUB.length < 300; k++) {
-    const u = uF - Rn() * 30, ps = PI * u, ac = 2 * E * Math.cos(ps), br = .6 + Rn() * Rn() * 1.5;
+  // bubbles: placed in the cavities (inside the slot, clear of the rotor)
+  const Rn = rng(17);
+  for (let k = 0; k < 2000 && BUB.length < 300; k++) {
+    const u = Rn() * 8, ps = PI * u, ac = 2 * E * Math.cos(ps), br = .6 + Rn() * Rn() * 1.5;
     const a = (Rn() * 2 - 1) * (2 * E + R), b = (Rn() * 2 - 1) * R;
     const dseg = Math.hypot(Math.max(0, Math.abs(a) - 2 * E), b);
     if (dseg > R - 1 - br) continue;
     if (Math.hypot(a - ac, b) < R + 1 + br) continue;
     BUB.push({ u, a, b, r: br, pl: a > ac });
   }
-  window.READY = true;
-  return { total: TOTAL, scenes: [{ cues: [] }], timing: { T_WIPE, D_WIPE, T_ROT, D_ROT, REV, T_ENTER, T_IN, T_TOP, T_FULL, T_TUB, KF }, cam: CAM.map(c => c[0]) };
 }
