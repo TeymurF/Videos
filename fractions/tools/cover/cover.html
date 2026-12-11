@@ -1,0 +1,22 @@
+<!doctype html><html><head><meta charset="utf-8"><style>
+@font-face{font-family:G;font-weight:500;src:url(golos-text-latin-500-normal.woff2)}
+@font-face{font-family:G;font-weight:600;src:url(golos-text-latin-600-normal.woff2)}
+@font-face{font-family:G;font-weight:700;src:url(golos-text-latin-700-normal.woff2)}
+body{margin:0;background:#000}</style></head><body><canvas id=c width=1920 height=1080></canvas><script>
+const F=[['Gas','C1–C4','below 30 °C',[143,211,255],185],['Naphtha','C5–C10','30–180 °C',[246,238,196],443],
+['Kerosene','C10–C14','180–260 °C',[244,218,128],672],['Gas oil','C14–C20','260–350 °C',[234,172,66],900],
+['Lubricating oil','C20–C35','350–500 °C',[236,150,66],1128],['Fuel oil','C35–C50','500–580 °C',[214,118,72],1357],
+['Residue','C50+','above 580 °C',[190,160,150],1608]];
+(async()=>{await document.fonts.load('700 30px G');await document.fonts.load('600 30px G');await document.fonts.load('500 30px G');
+const im=new Image();im.src='../../src/assets/products7.webp';await im.decode();
+const c=document.getElementById('c'),g=c.getContext('2d');const s=1920/im.width,oy=1080-im.height*s;
+g.drawImage(im,0,0,im.width,2,0,0,1920,oy+2);g.drawImage(im,0,oy,1920,im.height*s);
+g.textAlign='center';g.fillStyle='#fff';g.font='700 58px G';g.fillText('Crude oil fractions',960,96);
+g.fillStyle='rgba(255,255,255,.72)';g.font='500 30px G';g.fillText('separated by boiling point',960,146);
+F.forEach(([n,cr,t,col,x])=>{x*=s;const y=290;
+ g.fillStyle='#fff';g.font=(n.length>10?'700 27px G':'700 30px G');g.fillText(n,x,y);
+ g.fillStyle=`rgb(${col})`;g.font='600 26px G';g.fillText(t,x,y+38);
+ g.fillStyle='rgba(255,255,255,.55)';g.font='500 22px G';g.fillText(cr,x,y+70);
+ g.fillStyle=`rgba(${col},.8)`;g.fillRect(x-22,y+86,44,3);});
+document.title='done';})();
+</script></body></html>
